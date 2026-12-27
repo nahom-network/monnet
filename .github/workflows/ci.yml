@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test, vet and build (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Fyne build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Run race detector on core packages
+        run: |
+          go test -race ./internal/collector ./internal/config ./internal/format \
+            ./internal/model ./internal/report ./internal/service ./internal/store
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build Linux binary
+        run: CGO_ENABLED=1 go build -trimpath -o /tmp/netpulse ./cmd/netpulse
+
+      - name: Cross-compile platform packages
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store

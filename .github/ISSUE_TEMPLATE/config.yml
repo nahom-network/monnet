@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/nahom-network/netpulse/security/advisories/new
+    about: Report security problems privately, not in a public issue.
+  - name: Question or usage help
+    url: https://github.com/nahom-network/netpulse/discussions
+    about: Ask questions and share setup tips with the community.
+  - name: Contributing guide
+    url: https://github.com/nahom-network/netpulse/blob/main/CONTRIBUTING.md
+    about: Read how to set up, test and submit changes.

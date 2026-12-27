@@ -1,0 +1,26 @@
+# Build outputs
+/dist/
+/bin/
+/netpulse
+/netpulse.exe
+*.test
+*.out
+coverage.*
+
+# Runtime data (if someone runs with a local data dir)
+*.db
+*.db-shm
+*.db-wal
+config.json
+netpulse.lock
+
+# Generated eBPF header (regenerated from host BTF or vmlinux_min.h)
+internal/collector/bpf/vmlinux.h
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
