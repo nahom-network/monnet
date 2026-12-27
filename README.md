@@ -110,8 +110,18 @@ them in System Settings → Privacy & Security. Linux builds target amd64 and
 may need distribution-specific runtime packages such as `libgl1`, `libx11-6`,
 `libxrandr2`, `libxcursor1`, `libxinerama1`, `libxi6`, `libxxf86vm1`.
 
-Run `netpulse --version` to verify a download. Release builds are unsigned;
-verify them with `SHA256SUMS`.
+On Linux and macOS, mark the downloaded binary executable and verify it:
+
+```bash
+chmod +x netpulse-linux-amd64   # or: chmod +x netpulse-macos-arm64
+./netpulse-linux-amd64 --version
+```
+
+(The binary is named `netpulse-*` because the release artifact slug is kept for
+link stability; the app title and wordmark are `monnet`.) Release builds are
+unsigned; verify them with `SHA256SUMS`. On macOS you may need to allow the
+binary in System Settings → Privacy & Security. On Windows, double-click or run
+`netpulse-windows-amd64.exe` from a terminal.
 
 ## How collection works
 
