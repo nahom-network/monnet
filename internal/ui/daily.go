@@ -144,7 +144,7 @@ func (a *App) refreshDaily(dp *dailyPage, now time.Time) {
 	switch {
 	case len(apps) == 0:
 		objs = append(objs, emptyState(a, "No traffic recorded on this day",
-			"Pick another day with Previous/Next or Today. NetPulse only records traffic while it is running on this computer."))
+			"Pick another day with Previous/Next or Today. monnet only records traffic while it is running on this computer."))
 	case len(filtered) == 0:
 		objs = append(objs, emptyState(a, "No applications match your search",
 			"Try a different name or clear the search field to see all applications for "+day+"."))

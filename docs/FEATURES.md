@@ -1,6 +1,6 @@
-# NetPulse feature specification
+# monnet feature specification
 
-This document is the product contract for NetPulse. The **requested** features came
+This document is the product contract for monnet. The **requested** features came
 from the initial brief; the **professional additions** were proposed before
 implementation and are part of v0.1.0 rather than future promises.
 
@@ -31,7 +31,7 @@ implementation and are part of v0.1.0 rather than future promises.
 | P7 | Retention controls | Keep history for a configurable number of days; prune on launch and when the setting changes. |
 | P8 | CSV export | Export the selected day, selected month, or remote-IP report with a native save dialog and spreadsheet-friendly columns. |
 | P9 | Pause / resume | Temporarily stop collection without quitting; the tray and header reflect the paused state. |
-| P10 | Collector status and fallback | A diagnostics card reports the active collector, privilege requirements and errors. If per-process tracing is unavailable, NetPulse falls back to system-wide interface counters labelled "System (unattributed)" instead of silently showing zero. |
+| P10 | Collector status and fallback | A diagnostics card reports the active collector, privilege requirements and errors. If per-process tracing is unavailable, monnet falls back to system-wide interface counters labelled "System (unattributed)" instead of silently showing zero. |
 | P11 | Single-instance guard | Prevents two copies from double-counting bytes and racing on the database. |
 | P12 | Theme preference | **Paper (light, default)**, obsidian dark, or system theme, persisted in the local config. Uses bundled Geist Sans/Mono typography and the paper/obsidian design tokens (hairline borders, 6px cards, obsidian actions, terminal-green live accents, spectrum gradient accent). |
 | P13 | Privacy by design | No packet payload inspection, no telemetry, no network access of its own. All data stays in the local data directory. |
@@ -50,5 +50,5 @@ implementation and are part of v0.1.0 rather than future promises.
 ## Non-goals for v0.1.0
 
 - Packet capture, payload inspection, URL/DNS history, firewall or blocking controls.
-- Router-wide or multi-device monitoring (NetPulse measures the computer it runs on).
+- Router-wide or multi-device monitoring (monnet measures the computer it runs on).
 - Cloud sync, user accounts, or a remote dashboard.

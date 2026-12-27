@@ -1,6 +1,6 @@
 //go:build darwin
 
-// Package autostart registers NetPulse to launch when the user signs in.
+// Package autostart registers monnet to launch when the user signs in.
 package autostart
 
 import (
@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const label = "com.netpulse.app"
+const label = "com.monnet.app"
 
 // Set enables or disables launch at login by installing a per-user LaunchAgent.
 func Set(enabled bool, exePath string) error {

@@ -1,6 +1,6 @@
 //go:build !windows && !darwin
 
-// Package autostart registers NetPulse to launch when the user signs in.
+// Package autostart registers monnet to launch when the user signs in.
 package autostart
 
 import (
@@ -11,14 +11,14 @@ import (
 )
 
 // Set enables or disables launch at login for the current user. exePath should
-// be the absolute path to the NetPulse executable.
+// be the absolute path to the monnet executable.
 func Set(enabled bool, exePath string) error {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return err
 	}
 	dir := filepath.Join(configDir, "autostart")
-	path := filepath.Join(dir, "netpulse.desktop")
+	path := filepath.Join(dir, "monnet.desktop")
 	if !enabled {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
@@ -34,7 +34,7 @@ func Set(enabled bool, exePath string) error {
 	content := "[Desktop Entry]\n" +
 		"Type=Application\n" +
 		"Version=1.0\n" +
-		"Name=NetPulse\n" +
+		"Name=monnet\n" +
 		"Comment=Per-application network activity monitor\n" +
 		"Exec=" + desktopQuote(exePath) + " --minimized\n" +
 		"Terminal=false\n" +
@@ -53,5 +53,5 @@ func Path() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(configDir, "autostart", "netpulse.desktop")
+	return filepath.Join(configDir, "autostart", "monnet.desktop")
 }

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        NetPulse is local-only and privacy-first. Features that add telemetry, cloud sync or packet payload inspection need an explicit privacy discussion. See docs/FEATURES.md for the current contract.
+        monnet is local-only and privacy-first. Features that add telemetry, cloud sync or packet payload inspection need an explicit privacy discussion. See docs/FEATURES.md for the current contract.
   - type: textarea
     id: problem
     attributes:
@@ -50,5 +50,5 @@ body:
       options:
         - label: I searched existing issues and this is not a duplicate.
           required: true
-        - label: This request respects NetPulse's local-only, no-payload privacy model, or I explained why an exception is needed.
+        - label: This request respects monnet's local-only, no-payload privacy model, or I explained why an exception is needed.
           required: true

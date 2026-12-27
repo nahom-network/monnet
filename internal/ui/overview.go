@@ -132,7 +132,7 @@ func (a *App) refreshOverview(op *overviewPage, now time.Time) {
 		op.banner.set("Limited collector mode — per-app attribution may be incomplete", status.Detail, p.warning, p.text)
 	} else {
 		op.banner.set("Private by design — everything stays on this PC",
-			"NetPulse stores byte counts and remote endpoints locally. It never captures page contents, URLs or telemetry.", p.accent, p.text)
+			"monnet stores byte counts and remote endpoints locally. It never captures page contents, URLs or telemetry.", p.accent, p.text)
 	}
 
 	var apps []store.AppUsage
@@ -191,7 +191,7 @@ func (a *App) refreshOverview(op *overviewPage, now time.Time) {
 		appObjs = append(appObjs, a.appMiniRow(i+1, app, sum.Total(), top))
 	}
 	if len(appObjs) == 0 {
-		op.topAppsBox.Objects = []fyne.CanvasObject{emptyState(a, "No traffic recorded yet today", "Browse, stream or download something and NetPulse will rank the applications that used the most data.")}
+		op.topAppsBox.Objects = []fyne.CanvasObject{emptyState(a, "No traffic recorded yet today", "Browse, stream or download something and monnet will rank the applications that used the most data.")}
 	} else {
 		op.topAppsBox.Objects = appObjs
 	}
@@ -208,7 +208,7 @@ func (a *App) refreshOverview(op *overviewPage, now time.Time) {
 	if len(ipObjs) == 0 {
 		body := "Browse or stream something and the remote endpoints that carried your traffic will appear here."
 		if status.Limited || status.Error != "" {
-			body = "Per-remote-IP attribution needs the per-app collector. NetPulse is currently using system-wide interface counters, so it can show app totals only as System (unattributed)."
+			body = "Per-remote-IP attribution needs the per-app collector. monnet is currently using system-wide interface counters, so it can show app totals only as System (unattributed)."
 		} else if strings.Contains(status.Mode, "remote IPs not attributed") {
 			body = "The macOS nettop collector reports per-app totals but does not expose stable remote peers. Use Windows ETW or Linux eBPF for per-IP attribution."
 		}

@@ -35,11 +35,11 @@ func main() {
 	flag.Parse()
 
 	if showVersion {
-		fmt.Printf("NetPulse %s\n", version.String())
+		fmt.Printf("monnet %s\n", version.String())
 		return
 	}
 	if err := run(startMin, dataDirFlag); err != nil {
-		log.Printf("netpulse: %v", err)
+		log.Printf("monnet: %v", err)
 		os.Exit(1)
 	}
 }
@@ -95,7 +95,7 @@ func run(startMin bool, dataDirFlag string) error {
 	}
 
 	return ui.Run(ui.Options{
-		AppID:          "com.netpulse.app",
+		AppID:          "com.monnet.app",
 		Version:        version.String(),
 		Config:         cfg,
 		ConfigPath:     configPath,
@@ -124,14 +124,14 @@ func resolveDataDir(flagValue string) (string, error) {
 	return filepath.Join(base, "netpulse"), nil
 }
 
-// showAlreadyRunning is shown when another NetPulse instance owns the lock.
+// showAlreadyRunning is shown when another monnet instance owns the lock.
 // It uses a tiny Fyne window so the message is visible even for GUI-subsystem
 // Windows builds that have no console.
 func showAlreadyRunning() {
-	a := app.NewWithID("com.netpulse.app")
-	w := a.NewWindow("NetPulse is already running")
+	a := app.NewWithID("com.monnet.app")
+	w := a.NewWindow("monnet is already running")
 	w.Resize(fyne.NewSize(460, 150))
-	msg := widget.NewLabel("NetPulse is already running in the system tray.\nUse the tray icon to open it, pause monitoring, or quit.")
+	msg := widget.NewLabel("monnet is already running in the system tray.\nUse the tray icon to open it, pause monitoring, or quit.")
 	msg.Wrapping = fyne.TextWrapWord
 	closeBtn := widget.NewButton("OK", func() { w.Close() })
 	closeBtn.Importance = widget.HighImportance

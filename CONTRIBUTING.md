@@ -1,6 +1,6 @@
-# Contributing to NetPulse
+# Contributing to monnet
 
-Thanks for helping make NetPulse better! Bug reports, platform testing, docs
+Thanks for helping make monnet better! Bug reports, platform testing, docs
 fixes and focused pull requests are all welcome.
 
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -131,7 +131,7 @@ check the areas you touched:
 
 Open an issue using the bug report template and include:
 
-- NetPulse version (`netpulse --version`) and OS/architecture/desktop
+- monnet version (`netpulse --version`) and OS/architecture/desktop
   environment
 - Install method (release asset or source)
 - Collector mode shown in Settings (and whether you ran elevated)

@@ -54,7 +54,7 @@ func (c *windowsCollector) Start(ctx context.Context, emit EmitFunc) error {
 		return c.runETW(ctx, emit)
 	}, c.interval, &c.tracker, emit,
 		"System-wide counters (per-app tracing unavailable)",
-		"ETW per-app tracing could not start (run NetPulse as Administrator for per-app and remote-IP data).",
+		"ETW per-app tracing could not start (run monnet as Administrator for per-app and remote-IP data).",
 	)
 }
 
@@ -67,7 +67,7 @@ func (c *windowsCollector) runETW(ctx context.Context, emit EmitFunc) error {
 		return fmt.Errorf("resolve Kernel-Network provider: %w", err)
 	}
 
-	session := etw.NewRealTimeSession("NetPulse-Realtime")
+	session := etw.NewRealTimeSession("monnet-Realtime")
 	if err := session.EnableProvider(provider); err != nil {
 		return fmt.Errorf("enable Kernel-Network provider: %w", err)
 	}

@@ -1,6 +1,6 @@
 //go:build windows
 
-// Package autostart registers NetPulse to launch when the user signs in.
+// Package autostart registers monnet to launch when the user signs in.
 package autostart
 
 import (
@@ -21,7 +21,7 @@ func Set(enabled bool, exePath string) error {
 	}
 	defer key.Close()
 	if !enabled {
-		if err := key.DeleteValue("NetPulse"); err != nil && err != registry.ErrNotExist {
+		if err := key.DeleteValue("monnet"); err != nil && err != registry.ErrNotExist {
 			return err
 		}
 		return nil
@@ -31,10 +31,10 @@ func Set(enabled bool, exePath string) error {
 	}
 	// Quoted path followed by the --minimized flag so startup lands in the tray.
 	value := `"` + exePath + `" --minimized`
-	return key.SetStringValue("NetPulse", value)
+	return key.SetStringValue("monnet", value)
 }
 
 // Path documents the registry location in the settings UI.
 func Path() string {
-	return `HKCU\` + runKey + `\NetPulse`
+	return `HKCU\` + runKey + `\monnet`
 }

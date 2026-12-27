@@ -6,11 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve NetPulse! Please do not attach a real `netpulse.db` unless you are comfortable sharing your app usage and remote IP history. For security issues, follow SECURITY.md instead.
+        Thanks for helping improve monnet! Please do not attach a real `netpulse.db` unless you are comfortable sharing your app usage and remote IP history. For security issues, follow SECURITY.md instead.
   - type: input
     id: version
     attributes:
-      label: NetPulse version
+      label: monnet version
       description: Output of `netpulse --version` or the release tag
       placeholder: "0.1.0"
     validations:
@@ -42,7 +42,7 @@ body:
   - type: dropdown
     id: elevated
     attributes:
-      label: Was NetPulse run elevated?
+      label: Was monnet run elevated?
       options:
         - "No"
         - "Yes (Administrator/root)"
@@ -54,7 +54,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Start NetPulse with `--data-dir /tmp/netpulse-test`
+        1. Start monnet with `--data-dir /tmp/netpulse-test`
         2. Download a file in ...
         3. Open Daily report...
     validations:

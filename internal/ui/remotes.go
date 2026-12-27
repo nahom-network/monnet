@@ -169,7 +169,7 @@ func (a *App) refreshRemotes(rp *remotesPage, now time.Time) {
 		title := "No remote IPs attributed yet"
 		body := "Browse or stream something and the remote endpoints that carried your traffic will appear here. Loopback and local-only traffic may also stay unattributed."
 		if status.Limited || status.Error != "" {
-			body = "Per-remote-IP attribution needs the per-app collector. NetPulse is currently using system-wide interface counters, so remote IPs cannot be identified."
+			body = "Per-remote-IP attribution needs the per-app collector. monnet is currently using system-wide interface counters, so remote IPs cannot be identified."
 		} else if strings.Contains(status.Mode, "remote IPs not attributed") {
 			body = "The macOS nettop collector reports per-app totals but does not expose stable remote peers. Windows ETW and Linux eBPF collectors provide per-IP attribution."
 		}

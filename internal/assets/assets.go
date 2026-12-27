@@ -1,4 +1,4 @@
-// Package assets embeds static resources shipped inside the NetPulse binary.
+// Package assets embeds static resources shipped inside the monnet binary.
 package assets
 
 import (
@@ -19,7 +19,7 @@ var fontSemiBold []byte
 //go:embed fonts/GeistMono-Regular.ttf
 var fontMono []byte
 
-// Icon returns the NetPulse application and tray icon.
+// Icon returns the monnet application and tray icon.
 func Icon() fyne.Resource {
 	return fyne.NewStaticResource("netpulse.png", iconPNG)
 }

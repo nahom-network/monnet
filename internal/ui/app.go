@@ -101,7 +101,7 @@ type App struct {
 // the user quits. The service is flushed before Run returns.
 func Run(opts Options) error {
 	if opts.AppID == "" {
-		opts.AppID = "com.netpulse.app"
+		opts.AppID = "com.monnet.app"
 	}
 	a := &App{
 		opts:        opts,
@@ -141,7 +141,7 @@ func Run(opts Options) error {
 }
 
 func (a *App) buildWindow() {
-	a.win = a.fyneApp.NewWindow("NetPulse — Network Activity Monitor")
+	a.win = a.fyneApp.NewWindow("monnet")
 	a.win.SetMaster()
 	a.win.Resize(fyne.NewSize(1240, 840))
 	a.win.SetIcon(assets.Icon())
@@ -199,7 +199,7 @@ func (a *App) buildSidebar() fyne.CanvasObject {
 	icon.FillMode = canvas.ImageFillContain
 	iconBox := container.NewGridWrap(fyne.NewSize(38, 38), icon)
 	brand := container.NewVBox(
-		textLabel("NetPulse", 20, true, p.text),
+		textLabel("monnet", 20, true, p.text),
 		eyebrowLabel("NETWORK MONITOR", p.muted),
 	)
 	top := container.NewHBox(iconBox, brand)
@@ -281,7 +281,7 @@ func (a *App) showPage(id pageID) {
 func (a *App) setupServiceAndTicker() {
 	a.svc.SetMonthlyCap(a.cfg.MonthlyCapBytes())
 	a.svc.SetAlertHandler(func(al service.Alert) {
-		title := "NetPulse data cap"
+		title := "monnet data cap"
 		content := fmt.Sprintf("%d%% of your monthly cap reached: %s of %s used.", al.Level, format.Bytes(al.Used), format.Bytes(al.Cap))
 		if al.Level >= 100 {
 			content = fmt.Sprintf("Monthly data cap reached: %s of %s used.", format.Bytes(al.Used), format.Bytes(al.Cap))
@@ -382,7 +382,7 @@ func (a *App) refreshChrome(now time.Time) {
 			note = status.Mode
 		}
 		if status.Limited || status.Error != "" {
-			note = "Per-app attribution is unavailable. NetPulse is safely recording system-wide interface totals instead."
+			note = "Per-app attribution is unavailable. monnet is safely recording system-wide interface totals instead."
 		}
 		if paused {
 			note = "Monitoring is paused. Resume from the header or the tray menu."
@@ -414,15 +414,15 @@ func shortMode(mode string) string {
 }
 
 func (a *App) setupTray() {
-	a.trayOpen = fyne.NewMenuItem("Open NetPulse", a.showWindow)
+	a.trayOpen = fyne.NewMenuItem("Open monnet", a.showWindow)
 	a.trayToday = fyne.NewMenuItem("Today: 0 B", nil)
 	a.trayToday.Disabled = true
 	a.trayTopIP = fyne.NewMenuItem("Top remote IP: gathering data…", nil)
 	a.trayTopIP.Disabled = true
 	a.trayPause = fyne.NewMenuItem("Pause monitoring", a.togglePause)
-	quitItem := fyne.NewMenuItem("Quit NetPulse", a.quit)
+	quitItem := fyne.NewMenuItem("Quit monnet", a.quit)
 	quitItem.IsQuit = true
-	a.trayMenu = fyne.NewMenu("NetPulse",
+	a.trayMenu = fyne.NewMenu("monnet",
 		a.trayOpen,
 		a.trayToday,
 		a.trayTopIP,
@@ -479,7 +479,7 @@ func (a *App) onCloseRequested() {
 		a.win.Hide()
 		if !a.trayHinted {
 			a.trayHinted = true
-			a.notify("NetPulse is still running", "Monitoring continues in the system tray. Use the tray icon to reopen NetPulse or quit it.")
+			a.notify("monnet is still running", "Monitoring continues in the system tray. Use the tray icon to reopen monnet or quit it.")
 		}
 		return
 	}

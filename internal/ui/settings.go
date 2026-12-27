@@ -45,7 +45,7 @@ func (a *App) buildSettingsPage() *page {
 		}
 	})
 	startCheck.Checked = a.cfg.StartMinimized
-	loginCheck := widget.NewCheck("Launch NetPulse at login", nil)
+	loginCheck := widget.NewCheck("Launch monnet at login", nil)
 	loginCheck.Checked = a.cfg.LaunchAtLogin
 	loginCheck.OnChanged = a.makeLoginHandler(loginCheck)
 
@@ -79,7 +79,7 @@ func (a *App) buildSettingsPage() *page {
 		closeCheck,
 		startCheck,
 		loginCheck,
-		captionLabel("Launch at login starts NetPulse with --minimized. Entry: "+autostart.Path()),
+		captionLabel("Launch at login starts monnet with --minimized. Entry: "+autostart.Path()),
 		themeRow,
 	))
 
@@ -179,7 +179,7 @@ func (a *App) buildSettingsPage() *page {
 				retentionStatus.Text = "All usage history cleared."
 				retentionStatus.Color = p.accent
 				retentionStatus.Refresh()
-				a.notify("History cleared", "All stored NetPulse usage history has been deleted.")
+				a.notify("History cleared", "All stored monnet usage history has been deleted.")
 				a.refreshTray(time.Now())
 			}, a.win).Show()
 	}}
@@ -201,7 +201,7 @@ func (a *App) buildSettingsPage() *page {
 	sp.collectorDetail = &widget.Label{Text: "", Wrapping: fyne.TextWrapWord, SizeName: theme.SizeNameCaptionText, Importance: widget.LowImportance}
 	sp.collectorErr = &widget.Label{Text: "", Wrapping: fyne.TextWrapWord, SizeName: theme.SizeNameCaptionText, Importance: widget.LowImportance}
 	privileges := captionLabel("Privileges: Windows uses a real-time ETW session (run as Administrator if per-app events are denied). Linux eBPF needs root or CAP_BPF + CAP_PERFMON. macOS uses Apple's nettop for per-app totals; remote IPs are not attributed there.")
-	privacy := captionLabel("Privacy: NetPulse stores only byte counts, application names, executable paths, remote IP addresses, ports, and protocols. It never captures packet payloads, page URLs or DNS history, opens no network connections of its own, and sends no telemetry.")
+	privacy := captionLabel("Privacy: monnet stores only byte counts, application names, executable paths, remote IP addresses, ports, and protocols. It never captures packet payloads, page URLs or DNS history, opens no network connections of its own, and sends no telemetry.")
 	collectorCard := card(a, container.NewVBox(
 		sectionTitle(a, "Collector health & privacy", "What is being measured right now and how much detail it provides."),
 		sp.collectorMode,
@@ -214,13 +214,13 @@ func (a *App) buildSettingsPage() *page {
 
 	// ----- About -----
 	aboutText := &widget.Label{
-		Text:       "NetPulse v" + a.opts.Version + "\nMIT License · github.com/nahom-network/netpulse\nBuilt with Go and Fyne. Data stays on this computer.",
+		Text:       "monnet v" + a.opts.Version + "\nMIT License · github.com/nahom-network/netpulse\nBuilt with Go and Fyne. Data stays on this computer.",
 		SizeName:   theme.SizeNameCaptionText,
 		Importance: widget.LowImportance,
 		Selectable: true,
 	}
 	aboutCard := card(a, container.NewVBox(
-		sectionTitle(a, "About NetPulse", "Cross-platform per-application network activity monitor."),
+		sectionTitle(a, "About monnet", "Cross-platform per-application network activity monitor."),
 		aboutText,
 	))
 
@@ -290,7 +290,7 @@ func (a *App) refreshSettings(sp *settingsPage, now time.Time) {
 }
 
 func (a *App) showError(err error) {
-	log.Printf("NetPulse error: %v", err)
+	log.Printf("monnet error: %v", err)
 	dialog.ShowError(err, a.win)
 }
 

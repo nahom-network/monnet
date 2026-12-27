@@ -1,6 +1,6 @@
 # Third-party notices
 
-NetPulse is distributed under the MIT License (see [LICENSE](LICENSE)). It
+monnet is distributed under the MIT License (see [LICENSE](LICENSE)). It
 depends on the following third-party software and assets:
 
 ## Bundled fonts
@@ -37,8 +37,8 @@ Notable licenses:
 - Linux: eBPF tracing uses kernel kprobes and is built with clang + libbpf
   headers; generated BPF object code is derived from the C source in
   `internal/collector/bpf/`.
-- macOS: NetPulse invokes Apple's `/usr/bin/nettop` with its standard command
-  line interface. NetPulse is not affiliated with or endorsed by Apple.
+- macOS: monnet invokes Apple's `/usr/bin/nettop` with its standard command
+  line interface. monnet is not affiliated with or endorsed by Apple.
 
 ## Design tokens
 

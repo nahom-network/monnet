@@ -116,7 +116,7 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: NetPulse ${{ github.ref_name }}
+          name: monnet ${{ github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |

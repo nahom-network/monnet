@@ -27,7 +27,7 @@ you prefer otherwise.
 
 ## Scope
 
-NetPulse is a local desktop app. Areas of particular interest:
+monnet is a local desktop app. Areas of particular interest:
 
 - Local privilege/permission mistakes in platform collectors
 - SQLite injection, path traversal, or unsafe file handling in exports/imports
@@ -45,11 +45,11 @@ The following are generally out of scope:
 - Attack scenarios that already require local code execution as the same user
   or administrator
 - Vulnerabilities in third-party dependencies without a demonstrated impact on
-  NetPulse (please also report those upstream)
+  monnet (please also report those upstream)
 
 ## Privacy design notes
 
-NetPulse intentionally collects only:
+monnet intentionally collects only:
 
 - application display name and executable path
 - download/upload byte counts per local day

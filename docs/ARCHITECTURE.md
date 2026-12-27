@@ -1,8 +1,8 @@
-# NetPulse architecture
+# monnet architecture
 
 ## Overview
 
-NetPulse is a single Go binary with an embedded Fyne desktop UI and a local
+monnet is a single Go binary with an embedded Fyne desktop UI and a local
 SQLite database. It is split into four layers:
 
 ```
@@ -72,7 +72,7 @@ then returns.
 ### Windows: ETW
 
 `collector_windows.go` creates a real-time ETW session named
-`NetPulse-Realtime` and enables `Microsoft-Windows-Kernel-Network` with event
+`monnet-Realtime` and enables `Microsoft-Windows-Kernel-Network` with event
 IDs:
 
 - TCPv4: 10 (send), 11 (receive)

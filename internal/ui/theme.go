@@ -13,7 +13,7 @@ import (
 	"github.com/nahom-network/netpulse/internal/config"
 )
 
-// NetPulse's visual language follows the paper/obsidian design tokens:
+// monnet's visual language follows the paper/obsidian design tokens:
 // paper-white canvas, pure-white cards, hairline borders, obsidian type and
 // actions, terminal green for live/upload accents, and a spectrum gradient as
 // the signature accent. Radii are deliberately tight (6px cards, pills full).

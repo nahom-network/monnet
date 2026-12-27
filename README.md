@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="internal/assets/icon.png" width="96" alt="NetPulse icon">
+  <img src="internal/assets/icon.png" width="96" alt="monnet icon">
 </p>
 
-<h1 align="center">NetPulse</h1>
+<h1 align="center">monnet</h1>
 
 <p align="center"><strong>Know which app — and which remote IP — is using your connection.</strong></p>
 
@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0F2032.svg" alt="Platforms">
 </p>
 
-NetPulse is a native desktop network activity monitor written in Go with
+monnet is a native desktop network activity monitor written in Go with
 [Fyne](https://fyne.io). It lives in the system tray, records download and
 upload bytes per application, keeps persistent daily history in local SQLite,
 ranks apps from most-used to least-used, exposes a monthly filter with daily
@@ -22,7 +22,11 @@ most traffic.
 
 It is local-only: no telemetry, no cloud, no packet payloads.
 
-![NetPulse overview](docs/screenshots/overview.png)
+> **Name note:** the visible app title and wordmark are **monnet**. The GitHub
+> repository, Go module path, CLI/binary asset names and data filenames keep the
+> `netpulse` slug for continuity with the first release and release URLs.
+
+![monnet overview](docs/screenshots/overview.png)
 
 ## Screenshots
 
@@ -97,7 +101,7 @@ Grab the latest binary for your OS from the
 
 | OS | Asset | Notes |
 |----|-------|-------|
-| Windows 10/11 (amd64) | `netpulse-windows-amd64.exe` | For per-app and remote-IP data, run as **Administrator** (or grant the account "Performance Log Users"). Without that, NetPulse falls back to system-wide interface totals. |
+| Windows 10/11 (amd64) | `netpulse-windows-amd64.exe` | For per-app and remote-IP data, run as **Administrator** (or grant the account "Performance Log Users"). Without that, monnet falls back to system-wide interface totals. |
 | Linux (amd64) | `netpulse-linux-amd64` | Needs X11/OpenGL runtime libraries and a tray host that implements StatusNotifier/AppIndicator (KDE, XFCE, Cinnamon, or a GNOME AppIndicator extension). eBPF needs root or `CAP_BPF`+`CAP_PERFMON`. |
 | macOS (arm64) | `netpulse-macos-arm64` | Uses Apple's `nettop` for per-app totals. Remote-IP attribution is not available on macOS in v0.1.0. |
 
@@ -125,7 +129,7 @@ one synthetic app, `System (unattributed)`.
 
 More detail, schemas and failure handling: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Using NetPulse
+## Using monnet
 
 - **Overview** — today's downloaded, uploaded and combined totals, live
   throughput, a 90-second chart, the monthly cap meter, top applications and
@@ -145,7 +149,7 @@ More detail, schemas and failure handling: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 **Tray:** closing the window hides it while collection continues. The tray menu
 has Open, Today's total, Top IP, Pause/Resume and Quit. With "Close window to
-the system tray" disabled, closing the window quits NetPulse.
+the system tray" disabled, closing the window quits monnet.
 
 **Data cap:** set a monthly cap in Settings (GB, decimal, supports decimals).
 Free-tier and metered users get a desktop notification at 80% and 100% once per
@@ -164,7 +168,7 @@ It contains `netpulse.db` (SQLite, WAL mode), `config.json` and
 
 ## Privacy
 
-NetPulse stores only byte counts, application names, executable paths, remote IP
+monnet stores only byte counts, application names, executable paths, remote IP
 addresses, remote ports and protocols. It does **not** capture packet contents,
 URLs, DNS queries or screenshots. It opens no network connections of its own
 and sends no telemetry. CSV exports are written only where you choose.

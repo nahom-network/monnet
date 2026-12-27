@@ -1,11 +1,19 @@
-# AGENTS.md — engineering guide for NetPulse
+# AGENTS.md — engineering guide for monnet
 
 This file is for AI coding agents and new contributors working in this
 repository. Read it before making changes.
 
 ## What this project is
 
-NetPulse is a cross-platform desktop network activity monitor written in Go
+**Visible app title and wordmark:** `monnet` (window title is exactly `monnet`,
+sidebar wordmark is lowercase `monnet`). The repository slug, Go module
+(`github.com/nahom-network/netpulse`), binary/asset names, data directory and
+database/config filenames intentionally remain `netpulse` so release URLs and
+history paths do not break. When changing user-facing branding, update UI
+strings, docs and screenshots, but do not rename the module or release assets
+without a deliberate migration.
+
+monnet is a cross-platform desktop network activity monitor written in Go
 with Fyne (`fyne.io/fyne/v2`). It runs in the system tray, records download and
 upload bytes per application (and, where the OS collector supports it, per
 remote IP/port/protocol), stores daily history in local SQLite, and exposes
@@ -84,7 +92,7 @@ Key types:
 
 ### Windows (`collector_windows.go`)
 
-- Real-time ETW session `NetPulse-Realtime`, provider
+- Real-time ETW session `monnet-Realtime`, provider
   `Microsoft-Windows-Kernel-Network`, IDs 10/11 (TCPv4), 26/27 (TCPv6),
   42/43 (UDPv4), 58/59 (UDPv6). Fields are strings formatted by TDH; parse
   `PID`, `size`, `daddr`, `saddr`, `dport`, `sport`.
@@ -201,7 +209,7 @@ Key types:
 2. Ensure `go test ./...`, `go vet ./...` pass and commit everything cleanly.
 3. Tag the version and push the tag:
    ```bash
-   git tag -a vX.Y.Z -m "NetPulse vX.Y.Z"
+   git tag -a vX.Y.Z -m "monnet vX.Y.Z"
    git push origin main
    git push origin vX.Y.Z
    ```

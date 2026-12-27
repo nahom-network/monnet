@@ -219,7 +219,7 @@ func (a *App) refreshMonthly(mp *monthlyPage, now time.Time) {
 	if len(ipObjs) == 0 {
 		body := "No remote endpoints were recorded for this month. Per-IP attribution requires the per-app collector and some attributed traffic."
 		if a.svc.CollectorStatus().Limited {
-			body = "Per-remote-IP attribution needs the per-app collector. NetPulse is currently using system-wide interface counters."
+			body = "Per-remote-IP attribution needs the per-app collector. monnet is currently using system-wide interface counters."
 		}
 		ipObjs = append(ipObjs, emptyState(a, "No remote IP data for this month", body))
 	}
@@ -232,7 +232,7 @@ func (a *App) refreshMonthly(mp *monthlyPage, now time.Time) {
 	switch {
 	case len(apps) == 0:
 		objs = append(objs, emptyState(a, "No traffic recorded this month",
-			"Choose another month with Previous/Next or This month. Data appears once NetPulse records traffic while running."))
+			"Choose another month with Previous/Next or This month. Data appears once monnet records traffic while running."))
 	case len(filtered) == 0:
 		objs = append(objs, emptyState(a, "No applications match your search",
 			"Try a different name or clear the search field to see all applications for "+mp.month.Format("January 2006")+"."))

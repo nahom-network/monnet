@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to NetPulse are documented in this file. The format follows
+All notable changes to monnet are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
@@ -45,6 +45,8 @@ First public release.
   `#171717` type and primary actions, terminal-green live/upload accents,
   6px radii, full-radius pills, five-stop spectrum gradient top strip, Geist
   Sans/Mono typography (SIL OFL 1.1), and obsidian dark mode.
+- Visible app title and wordmark are lowercase **monnet**; the repository,
+  Go module, binary assets and data filenames keep the `netpulse` slug.
 - GitHub Actions CI and tag-driven release workflow publishing Windows amd64,
   Linux amd64 and macOS arm64 binaries with `SHA256SUMS`.
 - Documentation: README, feature specification, architecture, AGENTS.md,

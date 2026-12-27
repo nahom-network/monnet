@@ -1,6 +1,6 @@
-# NetPulse design system
+# monnet design system
 
-NetPulse uses a paper/obsidian visual language: quiet off-white surfaces,
+monnet uses a paper/obsidian visual language: quiet off-white surfaces,
 hairline borders, strong black-and-white hierarchy, a single terminal-green
 functional accent, and a five-stop spectrum gradient used sparingly as the
 signature flourish.
