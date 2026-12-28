@@ -6,6 +6,18 @@ All notable changes to monnet are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-28
+
+### Fixed
+
+- **Windows tray clicks and window restore.** The Windows tray now runs its
+  hidden window and message loop on one dedicated, locked OS thread, so clicking
+  the tray icon, double-clicking it or choosing "Open monnet" actually restores
+  the window after starting minimized or closing to the tray.
+- **Relaunching monnet** while a hidden instance is already running now brings
+  its window to the foreground instead of only showing an "already running"
+  message box.
+
 ## [0.4.1] - 2026-12-28
 
 ### Fixed
