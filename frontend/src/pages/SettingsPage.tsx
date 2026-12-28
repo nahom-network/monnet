@@ -20,7 +20,12 @@ import { Segmented } from "@/components/Segmented"
 import { Separator } from "@/components/ui/separator"
 import { StatusPill } from "@/components/brand"
 import { Switch } from "@/components/ui/switch"
-import { backend, type ConfigView, type StatusView } from "@/lib/api"
+import {
+  backend,
+  type ConfigView,
+  type DomainCaptureView,
+  type StatusView,
+} from "@/lib/api"
 import { errorMessage, cn } from "@/lib/utils"
 
 type Feedback = { ok: boolean; message: string }
@@ -120,6 +125,7 @@ export function SettingsPage({
   dataPath,
   configPath,
   autostartPath,
+  capture,
   onConfigChange,
 }: {
   config: ConfigView
@@ -129,6 +135,7 @@ export function SettingsPage({
   dataPath: string
   configPath: string
   autostartPath: string
+  capture: DomainCaptureView
   onConfigChange: (config: ConfigView) => void
 }) {
   const [pending, setPending] = useState<string | null>(null)
@@ -340,27 +347,27 @@ export function SettingsPage({
             />
           </Row>
           <Row
-            label="Resolve domain names"
-            description="Look up PTR hostnames for remote IPs through your system DNS resolver and cache them locally for 7 days. Disable to hide hostnames and skip all reverse-DNS queries."
-            htmlFor="resolve-domains"
+            label="Capture domain names"
+            description="Learn domains from passive DNS answers and packet-level TLS SNI / HTTP Host headers, then cache them locally. Requires Administrator on Windows (requested by the app) or root / CAP_NET_RAW on Linux. Disable to stop capture and hide cached domains."
+            htmlFor="capture-domains"
           >
             <Switch
-              id="resolve-domains"
-              checked={config.resolveDomains}
+              id="capture-domains"
+              checked={config.captureDomains}
               disabled={pending === "domains"}
               onCheckedChange={(checked) =>
                 void applyToggle(
                   "domains",
-                  () => backend.SetResolveDomains(checked),
+                  () => backend.SetCaptureDomains(checked),
                   () =>
                     toast.success(
                       checked
-                        ? "Domain resolution enabled"
-                        : "Domain resolution disabled",
+                        ? "Domain capture enabled"
+                        : "Domain capture disabled",
                       {
                         description: checked
-                          ? "Remote IPs will show hostnames from reverse DNS."
-                          : "Hostnames are hidden and no reverse-DNS queries will run.",
+                          ? "Domains from passive DNS and packet inspection will be shown."
+                          : "Cached domains are hidden and domain capture is stopped.",
                       },
                     ),
                 )
@@ -413,26 +420,67 @@ export function SettingsPage({
                 ? `Collector issue: ${status.error}`
                 : "Collector health: no errors reported."}
             </div>
+            <div className="mt-3 border-t border-border pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="eyebrow text-muted-foreground">
+                  Domain capture
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium leading-none",
+                    !capture.enabled
+                      ? "border border-border bg-card text-muted-foreground"
+                      : capture.error
+                        ? "bg-primary text-primary-foreground"
+                        : "border border-border bg-card text-foreground",
+                  )}
+                >
+                  {!capture.enabled ? (
+                    "Off"
+                  ) : capture.error ? (
+                    "Unavailable"
+                  ) : capture.active ? (
+                    <>
+                      <span className="size-1.5 rounded-full bg-terminal" />
+                      Active
+                    </>
+                  ) : (
+                    "Starting"
+                  )}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+                {capture.mode || "Starting domain capture"}
+              </p>
+              {capture.error ? (
+                <p className="mt-1 break-words text-[11.5px] leading-relaxed text-foreground">
+                  {capture.error}
+                </p>
+              ) : null}
+            </div>
           </div>
           <div className="border-t border-border p-4">
             <div className="eyebrow text-muted-foreground">Privileges</div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-              Windows uses a real-time ETW session (run as Administrator if
-              per-app events are denied). Linux eBPF needs root or CAP_BPF +
-              CAP_PERFMON. macOS uses Apple's nettop for per-app totals; remote
-              IPs are not attributed there.
+              Windows runs elevated (the app manifest requests Administrator)
+              and uses real-time ETW providers: Kernel-Network for per-app
+              traffic and DNS-Client for passive domain correlation. Linux
+              needs root (or CAP_BPF + CAP_PERFMON + CAP_NET_RAW) for eBPF and
+              packet capture. macOS uses Apple's nettop for per-app totals;
+              remote IPs and domains are not attributed there.
             </p>
           </div>
           <div className="border-t border-border p-4">
             <div className="eyebrow text-muted-foreground">Privacy</div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-              monnet stores only byte counts, application names, executable
-              paths, remote IP addresses, reverse-DNS hostnames, ports, and
-              protocols. It never captures packet payloads or page URLs and
-              sends no telemetry. When domain resolution is enabled, it looks
-              up PTR hostnames for observed remote IPs through your system DNS
-              resolver; this is the only network request the app makes and can
-              be turned off above.
+              monnet stores byte counts, application names, executable paths,
+              remote IP addresses, domain names, ports, and protocols. It does
+              not store packet payloads, page content, URLs, or screenshots and
+              sends no telemetry. On Windows, domains come from the built-in
+              DNS Client ETW provider. On Linux, packet capture also reads DNS
+              answers and the initial TLS ClientHello SNI / HTTP Host header to
+              identify domains. Disabling domain capture above stops capture
+              and hides cached domains.
             </p>
           </div>
         </Panel>

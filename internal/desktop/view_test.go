@@ -88,7 +88,7 @@ func TestShortMode(t *testing.T) {
 func TestRowViews(t *testing.T) {
 	apps := appRowViews([]store.AppUsage{
 		{AppKey: "chrome", App: "Chrome", Path: `C:\chrome.exe`, RxBytes: 700, TxBytes: 300},
-	}, 2000, map[string]report.RemoteIP{"chrome": {IP: "1.1.1.1", Hostname: "one.one.one.one", RxBytes: 600, TxBytes: 100}})
+	}, 2000, map[string]report.RemoteIP{"chrome": {IP: "1.1.1.1", Domains: []string{"one.one.one.one"}, RxBytes: 600, TxBytes: 100}})
 	if len(apps) != 1 {
 		t.Fatalf("len(apps) = %d, want 1", len(apps))
 	}
@@ -96,18 +96,18 @@ func TestRowViews(t *testing.T) {
 	if row.Total != 1000 || row.Share != 50 {
 		t.Errorf("row total/share = %d/%v, want 1000/50", row.Total, row.Share)
 	}
-	if row.TopIP != "1.1.1.1" || row.TopIPHostname != "one.one.one.one" || row.TopIPBytes != 700 {
-		t.Errorf("top ip = %q/%q/%d, want 1.1.1.1/one.one.one.one/700", row.TopIP, row.TopIPHostname, row.TopIPBytes)
+	if row.TopIP != "1.1.1.1" || len(row.TopIPDomains) != 1 || row.TopIPDomains[0] != "one.one.one.one" || row.TopIPBytes != 700 {
+		t.Errorf("top ip = %q/%v/%d, want 1.1.1.1/[one.one.one.one]/700", row.TopIP, row.TopIPDomains, row.TopIPBytes)
 	}
 
 	remotes := remoteRowViews([]report.RemoteIP{
-		{IP: "1.1.1.1", Hostname: "one.one.one.one", Apps: []string{"Chrome"}, Ports: []string{"443/TCP"}, RxBytes: 300, TxBytes: 100},
+		{IP: "1.1.1.1", Domains: []string{"one.one.one.one"}, Apps: []string{"Chrome"}, Ports: []string{"443/TCP"}, RxBytes: 300, TxBytes: 100},
 		{IP: "2.2.2.2", RxBytes: 100, TxBytes: 100},
 	}, 1000, 1)
 	if len(remotes) != 1 {
 		t.Fatalf("len(remotes) = %d, want 1", len(remotes))
 	}
-	if remotes[0].Share != 40 || remotes[0].Hostname != "one.one.one.one" || remotes[0].Apps == nil || remotes[0].Ports == nil {
+	if remotes[0].Share != 40 || len(remotes[0].Domains) != 1 || remotes[0].Domains[0] != "one.one.one.one" || remotes[0].Apps == nil || remotes[0].Ports == nil {
 		t.Errorf("unexpected remote row: %+v", remotes[0])
 	}
 }
@@ -193,10 +193,13 @@ func TestAppQueries(t *testing.T) {
 		t.Errorf("expected two port/protocol entries, got %v", remotes.Remotes[0].Ports)
 	}
 
-	// Cached reverse-DNS hostnames are attached to remote rows, app top-IP
-	// columns and summary cards when domain resolution is enabled.
-	resolvedAt := time.Now()
-	if err := st.SaveHostname("142.250.72.14", "lga25s71-in-f14.1e100.net", resolvedAt); err != nil {
+	// Cached passive-DNS domains are attached to remote rows, app top-IP
+	// columns and summary cards when domain capture is enabled.
+	baseTime := time.Now().Add(-2 * time.Minute)
+	if err := st.SaveDomain("142.250.72.14", 0, "", "www.google.com", baseTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveDomain("142.250.72.14", 0, "", "youtube.com", baseTime.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	a2 := New(Options{
@@ -208,31 +211,34 @@ func TestAppQueries(t *testing.T) {
 		Service:    svc,
 	})
 	ov := a2.GetOverview()
-	if ov.TopRemotes[0].Hostname != "lga25s71-in-f14.1e100.net" || ov.TopApps[0].TopIPHostname != "lga25s71-in-f14.1e100.net" {
-		t.Fatalf("overview hostnames missing: remote=%+v app=%+v", ov.TopRemotes[0], ov.TopApps[0])
+	if len(ov.TopRemotes[0].Domains) != 2 || ov.TopRemotes[0].Domains[0] != "youtube.com" {
+		t.Fatalf("overview domains missing: remote=%+v", ov.TopRemotes[0])
+	}
+	if len(ov.TopApps[0].TopIPDomains) != 2 || ov.TopApps[0].TopIPDomains[0] != "youtube.com" {
+		t.Fatalf("overview app top-ip domains missing: %+v", ov.TopApps[0])
 	}
 	d := a2.GetDaily(today, "", 0)
-	if d.TopIPHostname != "lga25s71-in-f14.1e100.net" || d.Apps[0].TopIPHostname != "lga25s71-in-f14.1e100.net" {
-		t.Fatalf("daily hostnames missing: top=%q app=%+v", d.TopIPHostname, d.Apps[0])
+	if len(d.TopIPDomains) != 2 || len(d.Apps[0].TopIPDomains) != 2 {
+		t.Fatalf("daily domains missing: top=%v app=%+v", d.TopIPDomains, d.Apps[0])
 	}
-	r := a2.GetRemotes("today", "1e100", true)
-	if r.TopIPHostname != "lga25s71-in-f14.1e100.net" || r.FilteredCount != 1 || r.Remotes[0].Hostname != "lga25s71-in-f14.1e100.net" {
-		t.Fatalf("remote hostname/filter failed: %+v", r)
+	r := a2.GetRemotes("today", "youtube", true)
+	if r.FilteredCount != 1 || len(r.TopIPDomains) != 2 || len(r.Remotes[0].Domains) != 2 {
+		t.Fatalf("remote domain/filter failed: %+v", r)
 	}
 
-	cfg, err := a2.SetResolveDomains(false)
-	if err != nil || cfg.ResolveDomains {
-		t.Fatalf("disable resolve domains = %+v, %v", cfg, err)
+	cfg, err := a2.SetCaptureDomains(false)
+	if err != nil || cfg.CaptureDomains {
+		t.Fatalf("disable capture domains = %+v, %v", cfg, err)
 	}
 	off := a2.GetOverview()
-	if off.TopRemotes[0].Hostname != "" || off.TopApps[0].TopIPHostname != "" {
-		t.Fatalf("hostnames should be hidden when disabled: %+v", off.TopRemotes[0])
+	if len(off.TopRemotes[0].Domains) != 0 || len(off.TopApps[0].TopIPDomains) != 0 {
+		t.Fatalf("domains should be hidden when disabled: %+v", off.TopRemotes[0])
 	}
-	cfg, err = a2.SetResolveDomains(true)
-	if err != nil || !cfg.ResolveDomains {
-		t.Fatalf("enable resolve domains = %+v, %v", cfg, err)
+	cfg, err = a2.SetCaptureDomains(true)
+	if err != nil || !cfg.CaptureDomains {
+		t.Fatalf("enable capture domains = %+v, %v", cfg, err)
 	}
-	if on := a2.GetRemotes("today", "", true); on.Remotes[0].Hostname != "lga25s71-in-f14.1e100.net" {
-		t.Fatalf("hostname not restored after re-enable: %+v", on.Remotes[0])
+	if on := a2.GetRemotes("today", "", true); len(on.Remotes[0].Domains) != 2 {
+		t.Fatalf("domains not restored after re-enable: %+v", on.Remotes[0])
 	}
 }

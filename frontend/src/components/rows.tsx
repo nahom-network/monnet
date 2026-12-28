@@ -1,5 +1,5 @@
 import type { AppRowView, RemoteRowView } from "@/lib/api"
-import { formatBytes, formatPercent, monogram, plural } from "@/lib/format"
+import { domainSummary, formatBytes, formatPercent, monogram, plural } from "@/lib/format"
 
 function ShareBar({ share }: { share: number }) {
   return (
@@ -53,13 +53,15 @@ export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
               <span
                 className="app-topip-inline mono min-w-0 truncate text-smoke"
                 title={
-                  app.topIpHostname
-                    ? `${app.topIp} · ${app.topIpHostname}`
+                  app.topIpDomains?.length
+                    ? `${app.topIp} · ${app.topIpDomains.join(" · ")}`
                     : app.topIp
                 }
               >
                 · {app.topIp}
-                {app.topIpHostname ? ` · ${app.topIpHostname}` : ""}
+                {app.topIpDomains?.length
+                  ? ` · ${domainSummary(app.topIpDomains)}`
+                  : ""}
               </span>
             ) : null}
           </div>
@@ -77,12 +79,14 @@ export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
             <div
               className="mono mt-1 truncate text-[10px] leading-none text-muted-foreground"
               title={
-                app.topIpHostname
-                  ? `${app.topIpHostname} · ${formatBytes(app.topIpBytes)}`
+                app.topIpDomains?.length
+                  ? `${app.topIpDomains.join(" · ")} · ${formatBytes(app.topIpBytes)}`
                   : formatBytes(app.topIpBytes)
               }
             >
-              {app.topIpHostname || formatBytes(app.topIpBytes)}
+              {app.topIpDomains?.length
+                ? domainSummary(app.topIpDomains)
+                : formatBytes(app.topIpBytes)}
             </div>
           </>
         ) : (
@@ -109,7 +113,7 @@ export function RemoteColumnsHeader() {
   return (
     <div className="remote-grid eyebrow border-b border-border px-4 py-2.5 text-muted-foreground">
       <span>#</span>
-      <span>Remote IP / hostname</span>
+      <span>Remote IP / domain</span>
       <span className="remote-col-ports">Ports / protocol</span>
       <span className="remote-col-io text-right">Down / up</span>
       <span className="remote-col-share">Share</span>
@@ -133,12 +137,12 @@ export function RemoteRow({ remote, rank }: { remote: RemoteRowView; rank: numbe
           >
             {remote.ip}
           </span>
-          {remote.hostname ? (
+          {remote.domains?.length ? (
             <span
               className="mono min-w-0 truncate text-[10.5px] leading-none text-muted-foreground"
-              title={remote.hostname}
+              title={remote.domains.join(" · ")}
             >
-              {remote.hostname}
+              {domainSummary(remote.domains)}
             </span>
           ) : null}
         </div>
@@ -209,9 +213,9 @@ export function AppMiniRow({ app, rank }: { app: AppRowView; rank: number }) {
           {app.topIp ? (
             <>
               Top IP <span className="mono">{app.topIp}</span> ·{" "}
-              {app.topIpHostname ? (
-                <span className="mono" title={app.topIpHostname}>
-                  {app.topIpHostname}
+              {app.topIpDomains?.length ? (
+                <span className="mono" title={app.topIpDomains.join(" · ")}>
+                  {domainSummary(app.topIpDomains)}
                 </span>
               ) : (
                 formatBytes(app.topIpBytes)
@@ -250,15 +254,15 @@ export function RemoteMiniRow({
             {formatBytes(remote.total)}
           </span>
         </div>
-        {remote.hostname ? (
+        {remote.domains?.length ? (
           <div
             className="mono mt-1 truncate text-[10.5px] leading-none text-muted-foreground"
-            title={remote.hostname}
+            title={remote.domains.join(" · ")}
           >
-            {remote.hostname}
+            {domainSummary(remote.domains)}
           </div>
         ) : null}
-        <div className={remote.hostname ? "mt-2" : "mt-1.5"}>
+        <div className={remote.domains?.length ? "mt-2" : "mt-1.5"}>
           <ShareBar share={remote.share} />
         </div>
         <div className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate text-[10.5px] leading-none text-muted-foreground">

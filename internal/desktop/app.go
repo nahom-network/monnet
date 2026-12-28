@@ -22,8 +22,8 @@ import (
 
 	"github.com/nahom-network/monnet/internal/assets"
 	"github.com/nahom-network/monnet/internal/config"
+	"github.com/nahom-network/monnet/internal/domains"
 	"github.com/nahom-network/monnet/internal/format"
-	"github.com/nahom-network/monnet/internal/hostnames"
 	"github.com/nahom-network/monnet/internal/report"
 	"github.com/nahom-network/monnet/internal/service"
 	"github.com/nahom-network/monnet/internal/store"
@@ -56,7 +56,7 @@ type App struct {
 	runCancel   context.CancelFunc
 	serviceDone chan struct{}
 	endTrayOnce sync.Once
-	resolver    *hostnames.Resolver
+	domains     *domains.Manager
 
 	trayMu    sync.Mutex
 	trayReady bool
@@ -72,18 +72,13 @@ type App struct {
 // New builds an App; call Run to start the desktop event loop.
 func New(opts Options) *App {
 	runCtx, runCancel := context.WithCancel(context.Background())
-	var resolver *hostnames.Resolver
-	if opts.Store != nil {
-		resolver = hostnames.New(opts.Store)
-		resolver.SetEnabled(opts.Config.ResolveDomains)
-	}
 	return &App{
 		opts:        opts,
 		cfg:         opts.Config,
 		runCtx:      runCtx,
 		runCancel:   runCancel,
 		serviceDone: make(chan struct{}),
-		resolver:    resolver,
+		domains:     domains.New(opts.Store, opts.Config.CaptureDomains),
 	}
 }
 
@@ -198,8 +193,8 @@ func (a *App) startServiceAndTicker() {
 		}
 	}()
 
-	if a.resolver != nil {
-		go a.resolver.Run(a.runCtx)
+	if a.domains != nil {
+		go a.domains.Run(a.runCtx)
 	}
 
 	go func() {
@@ -221,9 +216,6 @@ func (a *App) startServiceAndTicker() {
 				a.emit("monnet:tick", a.tickView())
 				if count == 1 || count%5 == 0 {
 					a.refreshTray()
-					if a.resolver != nil {
-						a.resolver.Wake()
-					}
 				}
 			}
 		}

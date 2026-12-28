@@ -25,7 +25,7 @@ import { Skeleton, StatsSkeleton } from "@/components/Skeleton"
 import { StatCard } from "@/components/StatCard"
 import { useBackendData } from "@/hooks/useBackendData"
 import { backend, type RemotesData, type TickView } from "@/lib/api"
-import { formatBytes, formatPercent, plural } from "@/lib/format"
+import { domainSummary, formatBytes, formatPercent, plural } from "@/lib/format"
 import type { RemotesUiState } from "@/lib/nav"
 import { remoteEmptyBody } from "@/lib/status"
 import { errorMessage } from "@/lib/utils"
@@ -105,7 +105,8 @@ export function RemotesPage({
               caption={
                 data.topIp
                   ? `${data.topIpApp || "Unknown app"} · ${
-                      data.topIpHostname || formatBytes(data.topIpBytes)
+                      domainSummary(data.topIpDomains) ||
+                      formatBytes(data.topIpBytes)
                     }`
                   : "No endpoint attribution"
               }

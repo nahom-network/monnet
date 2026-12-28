@@ -20,7 +20,7 @@ history in local SQLite, ranks apps from most-used to least-used, exposes a
 monthly filter with daily charts and a data-cap meter, and shows which **remote
 IP addresses** carried the most traffic.
 
-It is local-only: no telemetry, no cloud, no packet payloads.
+It is local-only: no telemetry, no cloud, and no packet contents are stored. Domain attribution comes from passive DNS correlation (Windows) and packet-level DNS, TLS SNI and HTTP Host extraction (Linux).
 
 > **Naming:** the app, binary, release assets, repository, Go module and data
 > directory are all **monnet**. Releases up to v0.2.0 used the legacy `netpulse`
@@ -85,10 +85,12 @@ The full feature specification is in [docs/FEATURES.md](docs/FEATURES.md).
 - **Remote IP attribution**: a "Remote IPs" leaderboard for Today / This month
   with top IP, contributing apps, ports/protocols, bytes and share; top-IP cards
   on Overview and Monthly; top IP shown in every daily/monthly app row
-- **Domain names beside IPs**: reverse-DNS (PTR) hostnames are resolved through
-  the system resolver, cached locally, shown beside each remote IP in tables,
-  rankings and top-IP cards, included in search and remote-IP CSV exports, and
-  can be disabled in Settings
+- **Domain names beside IPs**: domain names are learned from live traffic — on
+  Windows through the built-in DNS Client ETW provider (passive DNS
+  correlation), and on Linux through raw packet capture of DNS answers, TLS
+  ClientHello SNI and HTTP Host headers. Domains are cached locally, shown
+  beside each remote IP in tables, rankings and top-IP cards, included in search
+  and remote-IP CSV exports, and can be disabled in Settings
 - Cross-platform collectors for Windows, Linux and macOS with a visible fallback
 - Version-tag GitHub Actions release workflow that builds binaries for Windows,
   Linux and macOS and publishes them with checksums
@@ -100,8 +102,9 @@ The full feature specification is in [docs/FEATURES.md](docs/FEATURES.md).
 - Close-to-tray, start-minimized and launch-at-login
 - Native tray menu: Open, today's total, top remote IP, Pause/Resume and Quit
 - Persistent local SQLite history with configurable retention
-- Reverse-DNS hostname cache with 7-day success / 1-hour failure TTLs, a
-  bounded concurrency/timeout resolver, and an on/off preference
+- Passive domain-capture engine with SQLite caching, bounded flow reassembly,
+  TLS ClientHello / HTTP Host / DNS parsers, a Windows DNS-Client ETW backend, a
+  Linux AF_PACKET backend, and an on/off preference
 - Monthly data cap in decimal GB with a threshold card and 80% / 100% desktop
   notifications
 - CSV export for daily, monthly and remote-IP reports through the native save
@@ -126,9 +129,9 @@ Grab the latest binary for your OS from the
 
 | OS | Asset | Notes |
 |----|-------|-------|
-| Windows 10/11 (amd64) | `monnet-windows-amd64.exe` | Uses the WebView2 Runtime (included with Windows 11 and most Windows 10 systems). For per-app and remote-IP data, run as **Administrator** (or grant the account "Performance Log Users"). Without that, monnet falls back to system-wide interface totals. |
-| Linux (amd64) | `monnet-linux-amd64` | Needs GTK 3 and WebKit2GTK 4.1 runtime libraries (`libgtk-3-0`, `libwebkit2gtk-4.1-0`, `libsoup-3.0-0` on Debian/Ubuntu) and a tray host that implements StatusNotifier/AppIndicator (KDE, XFCE, Cinnamon, or a GNOME AppIndicator extension). eBPF needs root or `CAP_BPF`+`CAP_PERFMON`. |
-| macOS (arm64) | `monnet-macos-arm64` | Uses the system WebKit view and Apple's `nettop` for per-app totals. Remote-IP attribution is not available on macOS. |
+| Windows 10/11 (amd64) | `monnet-windows-amd64.exe` | The manifest requests **Administrator** (UAC prompt) so ETW per-app traffic, remote IPs and the DNS-Client passive-DNS provider work. Uses the WebView2 Runtime (included with Windows 11 and most Windows 10 systems). Without elevation it falls back to system-wide interface totals. |
+| Linux (amd64) | `monnet-linux-amd64` | Needs GTK 3 and WebKit2GTK 4.1 runtime libraries (`libgtk-3-0`, `libwebkit2gtk-4.1-0`, `libsoup-3.0-0` on Debian/Ubuntu) and a tray host that implements StatusNotifier/AppIndicator (KDE, XFCE, Cinnamon, or a GNOME AppIndicator extension). For per-app/remote-IP data and domain capture, run as root (or grant `CAP_BPF`, `CAP_PERFMON` and `CAP_NET_RAW`). |
+| macOS (arm64) | `monnet-macos-arm64` | Uses the system WebKit view and Apple's `nettop` for per-app totals. Remote-IP and domain attribution are not available on macOS. |
 
 `SHA256SUMS` is attached to every release. Release builds are unsigned; verify
 them with the checksum file. On macOS you may need to allow the binary in
@@ -148,18 +151,22 @@ chmod +x monnet-linux-amd64   # or: chmod +x monnet-macos-arm64
 |----------|-------------------|------------|--------------------|
 | Windows 10/11 | Real-time ETW session on `Microsoft-Windows-Kernel-Network` (TCP/UDP IPv4/IPv6 send/receive events resolved to PIDs) | Yes — address and port from each ETW event | System-wide interface counters as `System (unattributed)` |
 | Linux amd64 | eBPF k(ret)probes on TCP/UDP send/receive (`tcp_sendmsg`, `tcp_recvmsg`, `udp_sendmsg`, `udp_recvmsg`) with CO-RE socket reads, per-PID/per-endpoint counters | Yes — remote address and port read from the socket (connected sockets) | `/proc/net/dev` interface totals |
-| Linux other arches | Not available in v0.3.0 | Not available | Interface counters |
-| macOS | `/usr/bin/nettop` in delta CSV mode, parsed per process | Not available in v0.3.0 | Interface counters |
+| Linux other arches | Not available in v0.4.0 | Not available | Interface counters |
+| macOS | `/usr/bin/nettop` in delta CSV mode, parsed per process | Not available in v0.4.0 | Interface counters |
 
 Fallbacks are never silent: the header shows **Limited mode**, the overview
 explains why, and Settings shows the exact collector mode, permission hint and
 error. During limited mode all non-loopback interface traffic is recorded under
 one synthetic app, `System (unattributed)`.
 
-Domain names are resolved separately for any observed remote IP using reverse DNS
-(PTR) through the system resolver, cached locally, and displayed beside the IP.
-They are optional and can be turned off in Settings. More detail, schemas and
-failure handling: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Domain attribution is capture-based, not reverse DNS.** On Windows, monnet
+subscribes to the built-in `Microsoft-Windows-DNS-Client` ETW provider (event
+3008, query completed) and correlates each queried name with its returned
+IPv4/IPv6 addresses (passive DNS correlation). On Linux, monnet opens an
+`AF_PACKET` raw socket and parses DNS answers plus the first client payload of
+TCP flows for TLS ClientHello SNI and HTTP `Host` headers. Domain capture can be
+disabled in Settings. More detail, schemas and failure handling:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Using monnet
 
@@ -168,19 +175,20 @@ failure handling: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   and top remote IPs.
 - **Daily report** — step through days with Previous / Today / Next; search by
   app or executable path; sort most-used first, least-used first, name, download
-  or upload; export CSV. Each row includes its top remote IP, its reverse-DNS
-  hostname when available, and that IP's bytes.
+  or upload; export CSV. Each row includes its top remote IP, the domain(s)
+  observed for that IP when available, and that IP's bytes.
 - **Monthly usage** — step through calendar months; see combined/download/upload
   totals, daily average, a day-by-day bar chart, cap progress, top remote IPs and
   all applications ranked for that month; export CSV.
 - **Remote IPs** — switch between Today and This month; find the IP address with
-  the most communication, its hostname, top app, other contributing apps,
-  ports/protocols, bytes and share. Sort either direction, search by IP,
-  hostname, app, port or protocol, and export CSV (the CSV includes a
-  `hostname` column).
-- **Settings** — close-to-tray, start minimized, launch at login, reverse-DNS
-  domain resolution, appearance, monthly data cap, retention days, local
-  database location, clear history, collector diagnostics and privacy notes.
+  the most communication, its observed domains, top app, other contributing
+  apps, ports/protocols, bytes and share. Sort either direction, search by IP,
+  domain, app, port or protocol, and export CSV (the CSV includes a `domains`
+  column).
+- **Settings** — close-to-tray, start minimized, launch at login, capture domain
+  names toggle and capture status, appearance, monthly data cap, retention days,
+  local database location, clear history, collector diagnostics and privacy
+  notes.
 
 **Tray:** closing the window hides it while collection continues. The tray menu
 has Open, Today's total, Top IP, Pause/Resume and Quit. With "Close window to
@@ -206,20 +214,30 @@ from v0.2.0 or earlier, `netpulse.db`, its WAL files and `config.json` are copie
 from the old `netpulse` directory into the `monnet` directory without
 overwriting newer files.
 
-## Privacy
+## Privacy and packet handling
 
-monnet stores only byte counts, application names, executable paths, remote IP
-addresses, reverse-DNS hostnames, remote ports and protocols. It does **not**
-capture packet contents, page URLs, browsing history or screenshots. The
-frontend loads no remote fonts, scripts or analytics; everything is embedded in
-the binary, and no telemetry is ever sent.
+monnet stores byte counts, application names, executable paths, remote IP
+addresses, domain names, remote ports and protocols. It does **not** store
+packet payloads, page content, URLs or screenshots, and it sends no telemetry.
+The frontend loads no remote fonts, scripts or analytics; everything is embedded
+in the binary. CSV exports are written only where you choose.
 
-When **Resolve domain names** is enabled (the default), monnet performs reverse
-DNS (PTR) lookups for observed remote IPs through your operating system's
-configured DNS resolver and caches the answers locally. This is the only
-outbound network request the app makes; disable the switch in Settings to hide
-hostnames and skip all reverse-DNS lookups. CSV exports are written only where
-you choose.
+**Domain capture inspects traffic locally:**
+
+- On **Windows**, monnet runs elevated (manifest `requireAdministrator`) and
+  enables the built-in `Microsoft-Windows-DNS-Client` ETW provider to read DNS
+  query names and returned IP addresses. It does not install a packet driver and
+  does not read TLS/HTTP packet payloads on Windows.
+- On **Linux**, monnet opens a raw `AF_PACKET` socket (root or `CAP_NET_RAW`) and
+  reads packet headers/payloads transiently to extract DNS answers, TLS
+  ClientHello SNI names and HTTP `Host` headers. Extracted domains and endpoint
+  IPs are cached in SQLite; payload contents are discarded and never saved or
+  transmitted.
+- **macOS** does not attribute remote IPs with `nettop`, so domain capture is
+  not available there.
+
+Disable **Capture domain names** in Settings to stop the capture backend and hide
+cached domains; **Clear all history** also deletes the cached domain mappings.
 
 ## Build from source
 
@@ -235,7 +253,10 @@ Requirements:
 - Native WebView prerequisites:
   - **Linux (Debian/Ubuntu):** `gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev`
   - **Windows:** WebView2 Runtime (built into Windows 11 / most Windows 10);
-    no C compiler is needed for the Wails Windows build.
+    no C compiler is needed for the Wails Windows build. `build/windows/wails.exe.manifest`
+    requests **Administrator** (`requireAdministrator`); launching the app shows
+    a UAC prompt so ETW and DNS-Client domain capture work. Direct `go build`
+    does not embed that manifest — use `wails build` for Windows releases.
   - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
 
 ```bash
@@ -306,12 +327,12 @@ CGO_ENABLED=1 go build -tags "desktop,production,webkit2_41" -o /tmp/monnet .
 ```
 
 The test suite covers byte/rate formatting, config round-trips and normalization,
-SQLite aggregation/month filtering/pruning/clearing and hostname caching, nettop
+SQLite aggregation/month filtering/pruning/clearing and domain caching, nettop
 CSV parsing, the service aggregation/rate/pause/day-rollover/cap-alert/shutdown
-behavior, remote IP aggregation/sorting/hostname filtering, CSV export with the
-hostname column, reverse-DNS resolver TTL/retry behavior, desktop view
-models/RPC queries, legacy `netpulse` data migration, and the embedded eBPF
-object shape.
+behavior, remote IP aggregation/sorting/domain filtering, CSV export with the
+domains column, DNS/TLS-SNI/HTTP-Host parsers, TCP flow reassembly, domain cache
+manager behavior, desktop view models/RPC queries, legacy `netpulse` data
+migration, and the embedded eBPF object shape.
 
 ### Regenerating the embedded eBPF bindings
 
@@ -341,7 +362,7 @@ frontend/                   React 19 + Vite + TypeScript + Tailwind v4 + shadcn/
   wailsjs/                  generated Wails JS bindings + runtime
   dist/                     built assets embedded into the Go binary
 internal/desktop/           Wails lifecycle, tray, notifications, bound RPC methods
-internal/hostnames/         reverse-DNS resolver + TTL cache
+internal/domains/           passive DNS + SNI/Host capture, parsers, domain cache
 internal/assets/            embedded app/tray icon
 internal/autostart/         per-OS launch at login
 internal/collector/         collectors, fallback, eBPF source/bindings
@@ -358,15 +379,19 @@ docs/                       feature spec, design system, architecture, screensho
 See [AGENTS.md](AGENTS.md) for a concise engineering guide and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed design.
 
-## Known limitations (v0.3.0)
+## Known limitations (v0.4.0)
 
 - On macOS, remote IPs are not attributed by nettop; ETW/eBPF are the complete
   endpoint collectors. macOS releases are raw unsigned binaries (not a notarized
   `.app` bundle); allow them in System Settings → Privacy & Security.
-- Reverse-DNS hostnames are only available for IPs that have a PTR record and
-  when the OS resolver can reach DNS; CDN PTR names can differ from a site's
-  brand name. Disable **Resolve domain names** in Settings for fully offline
-  operation.
+- Domain attribution depends on the platform capture backend: Windows requires
+  the app to run elevated and apps to resolve through the Windows DNS Client
+  (DNS-Client ETW also misses some built-in browser DoH resolvers); Linux
+  requires root or `CAP_NET_RAW` and sees DNS answers / SNI / HTTP Host only
+  when packets traverse the captured interfaces; QUIC without observable SNI,
+  ECH and macOS nettop do not provide domains. Shared CDN IPs can map to
+  multiple domains, and all observed domains are listed. Disable **Capture
+  domain names** in Settings to stop capture and hide cached domains.
 - Windows per-app tracing needs elevation (Administrator or Performance Log
   Users); the app deliberately does not force a UAC prompt on every launch.
   Windows builds require the WebView2 Runtime.
@@ -385,8 +410,7 @@ See [AGENTS.md](AGENTS.md) for a concise engineering guide and
 
 ## Roadmap
 
-- Per-connection live view and SNI-based domain labels (beyond PTR hostnames,
-  without payload capture)
+- Per-connection live domain attribution and QUIC Initial SNI decryption
 - macOS network extension collector with remote endpoint attribution
 - Linux arm64 eBPF build and signed/notarized release artifacts
 - Notification controls per threshold, weekly reports, and JSON export

@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 BINARY ?= monnet
-VERSION ?= 0.3.0
+VERSION ?= 0.4.0
 WAILS_TAGS ?= webkit2_41
 LDFLAGS := -s -w \
 	-X github.com/nahom-network/monnet/internal/version.Version=$(VERSION) \
@@ -35,7 +35,7 @@ test:
 race:
 	go test -race ./internal/collector ./internal/config ./internal/format \
 		./internal/model ./internal/report ./internal/service ./internal/store \
-		./internal/desktop ./internal/hostnames
+		./internal/desktop ./internal/domains
 
 vet:
 	go vet ./...

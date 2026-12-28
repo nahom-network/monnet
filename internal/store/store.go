@@ -80,11 +80,16 @@ type Summary struct {
 	TxBytes int64
 }
 
-// HostnameEntry is a cached reverse-DNS answer for a remote IP. An empty
-// Hostname records a failed or empty lookup so it is not retried immediately.
-type HostnameEntry struct {
-	Hostname   string
-	ResolvedAt time.Time
+// DomainEntry is a domain name observed for a remote IP through passive DNS
+// correlation or packet-level TLS SNI / HTTP Host extraction. RemotePort 0 and
+// an empty Protocol represent an IP-wide mapping learned from DNS answers.
+type DomainEntry struct {
+	RemoteIP   string
+	RemotePort uint16
+	Protocol   string
+	Domain     string
+	LastSeen   time.Time
+	SeenCount  int64
 }
 
 // Total returns combined download + upload bytes.
@@ -122,10 +127,16 @@ CREATE TABLE IF NOT EXISTS usage_endpoint_daily (
 	PRIMARY KEY (day, app_key, remote_ip, remote_port, protocol)
 ) WITHOUT ROWID;
 
-CREATE TABLE IF NOT EXISTS remote_hosts (
-	ip           TEXT    NOT NULL PRIMARY KEY,
-	hostname     TEXT    NOT NULL DEFAULT '',
-	resolved_at  INTEGER NOT NULL DEFAULT 0
+DROP TABLE IF EXISTS remote_hosts;
+
+CREATE TABLE IF NOT EXISTS remote_domains (
+	remote_ip    TEXT    NOT NULL,
+	remote_port  INTEGER NOT NULL DEFAULT 0,
+	protocol     TEXT    NOT NULL DEFAULT '',
+	domain       TEXT    NOT NULL,
+	last_seen    INTEGER NOT NULL DEFAULT 0,
+	seen_count   INTEGER NOT NULL DEFAULT 1,
+	PRIMARY KEY (remote_ip, remote_port, protocol, domain)
 ) WITHOUT ROWID;
 `
 
@@ -373,59 +384,46 @@ func scanEndpoints(rows *sql.Rows) ([]EndpointUsage, error) {
 	return out, rows.Err()
 }
 
-// SaveHostname upserts the cached PTR hostname (possibly empty for a failed
-// lookup) for ip at resolvedAt.
-func (s *Store) SaveHostname(ip, hostname string, resolvedAt time.Time) error {
-	if ip == "" {
+// SaveDomain records a domain observation for a remote endpoint. Port 0 and an
+// empty protocol store an IP-wide mapping from DNS correlation.
+func (s *Store) SaveDomain(ip string, port uint16, protocol, domain string, seenAt time.Time) error {
+	if ip == "" || domain == "" {
 		return nil
 	}
 	_, err := s.db.Exec(`
-INSERT INTO remote_hosts (ip, hostname, resolved_at)
-VALUES (?, ?, ?)
-ON CONFLICT(ip) DO UPDATE SET
-	hostname = excluded.hostname,
-	resolved_at = excluded.resolved_at`, ip, hostname, resolvedAt.Unix())
+INSERT INTO remote_domains (remote_ip, remote_port, protocol, domain, last_seen, seen_count)
+VALUES (?, ?, ?, ?, ?, 1)
+ON CONFLICT(remote_ip, remote_port, protocol, domain) DO UPDATE SET
+	last_seen = excluded.last_seen,
+	seen_count = remote_domains.seen_count + 1`, ip, int(port), protocol, domain, seenAt.Unix())
 	return err
 }
 
-// HostnameCache returns all cached reverse-DNS entries keyed by IP.
-func (s *Store) HostnameCache() (map[string]HostnameEntry, error) {
-	rows, err := s.db.Query(`SELECT ip, hostname, resolved_at FROM remote_hosts`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make(map[string]HostnameEntry)
-	for rows.Next() {
-		var ip, hostname string
-		var resolvedAt int64
-		if err := rows.Scan(&ip, &hostname, &resolvedAt); err != nil {
-			return nil, err
-		}
-		out[ip] = HostnameEntry{Hostname: hostname, ResolvedAt: time.Unix(resolvedAt, 0)}
-	}
-	return out, rows.Err()
-}
-
-// RemoteIPsSince returns distinct remote IPs seen on or after day (YYYY-MM-DD),
-// ordered deterministically.
-func (s *Store) RemoteIPsSince(day string) ([]string, error) {
+// DomainCache returns all cached domain observations ordered by IP, most
+// recently seen first.
+func (s *Store) DomainCache() ([]DomainEntry, error) {
 	rows, err := s.db.Query(`
-SELECT DISTINCT remote_ip
-FROM usage_endpoint_daily
-WHERE day >= ? AND remote_ip <> ''
-ORDER BY remote_ip`, day)
+SELECT remote_ip, remote_port, protocol, domain, last_seen, seen_count
+FROM remote_domains
+ORDER BY remote_ip ASC, last_seen DESC, domain ASC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []string
+	var out []DomainEntry
 	for rows.Next() {
-		var ip string
-		if err := rows.Scan(&ip); err != nil {
+		var entry DomainEntry
+		var port int
+		var lastSeen int64
+		if err := rows.Scan(&entry.RemoteIP, &port, &entry.Protocol, &entry.Domain, &lastSeen, &entry.SeenCount); err != nil {
 			return nil, err
 		}
-		out = append(out, ip)
+		if port < 0 || port > 65535 {
+			port = 0
+		}
+		entry.RemotePort = uint16(port)
+		entry.LastSeen = time.Unix(lastSeen, 0)
+		out = append(out, entry)
 	}
 	return out, rows.Err()
 }
@@ -464,6 +462,9 @@ func (s *Store) ClearAll() error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM usage_daily`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM remote_domains`); err != nil {
 		return err
 	}
 	return tx.Commit()

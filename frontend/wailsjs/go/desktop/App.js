@@ -50,6 +50,10 @@ export function GetSettings() {
   return window['go']['desktop']['App']['GetSettings']();
 }
 
+export function SetCaptureDomains(arg1) {
+  return window['go']['desktop']['App']['SetCaptureDomains'](arg1);
+}
+
 export function SetCloseToTray(arg1) {
   return window['go']['desktop']['App']['SetCloseToTray'](arg1);
 }
@@ -60,10 +64,6 @@ export function SetLaunchAtLogin(arg1) {
 
 export function SetPaused(arg1) {
   return window['go']['desktop']['App']['SetPaused'](arg1);
-}
-
-export function SetResolveDomains(arg1) {
-  return window['go']['desktop']['App']['SetResolveDomains'](arg1);
 }
 
 export function SetStartMinimized(arg1) {

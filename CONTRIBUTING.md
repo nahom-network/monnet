@@ -36,7 +36,9 @@ Prerequisites:
     sudo apt-get install gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev
     ```
   - **Windows:** WebView2 Runtime (included with Windows 11 and most Windows 10
-    systems). The Wails Windows build is pure Go and does not need MinGW.
+    systems). The Wails Windows build is pure Go and does not need MinGW. The
+    Windows manifest requests Administrator; run the app elevated (UAC prompt)
+    for ETW traffic, remote IPs and DNS-Client domain capture.
   - **macOS:** `xcode-select --install` (Cocoa/WebKit need cgo).
 
 Clone and run:
@@ -122,21 +124,24 @@ When changing UI or platform code, run the app with a test data directory
 (`wails dev -tags webkit2_41` or a built binary) and check the areas you touched:
 
 - [ ] Overview shows live cards, hovering the 90-second chart shows the crosshair
-      and tooltip, cap card, top apps and top IPs; cached reverse-DNS hostnames
-      appear beside IPs where a PTR record exists.
+      and tooltip, cap card, top apps and top IPs; observed domains appear
+      beside IPs when domain capture is active and have been learned.
 - [ ] Daily report: Previous/Today/Next, search, sort dropdown, top IP (and
-      hostname) per app, export (native save dialog writes CSV), empty states.
+      domains) per app, export (native save dialog writes CSV), empty states.
 - [ ] Monthly usage: previous/this month, chart hover tooltip, cap card, top
-      IPs (with hostnames), apps, export, empty states.
+      IPs (with domains), apps, export, empty states.
 - [ ] Remote IPs: Today/This month pill toggle, search by IP/domain/app/port,
-      hostname shown beside IPs, sort, export CSV includes the `hostname`
-      column.
+      domains shown beside IPs, sort, export CSV includes the `domains` column.
 - [ ] Settings: switches persist after restart; appearance Light/Dark/System
-      updates the UI and native window; Resolve domain names toggles hostnames
-      off/on (off hides them immediately and skips lookups); cap and retention
-      validation feedback; launch-at-login registers/unregisters; clear-history
-      AlertDialog requires confirmation and clears usage rows (hostname cache
-      may remain).
+      updates the UI and native window; Capture domain names toggles capture/
+      domain display off/on (off hides cached domains immediately and stops the
+      backend; Domain capture status reflects Active/Unavailable/Off); cap and
+      retention validation feedback; launch-at-login registers/unregisters;
+      clear-history AlertDialog requires confirmation and clears usage rows plus
+      cached domains.
+- [ ] Domain capture: on Windows (Administrator/UAC prompt) passive DNS names
+      appear after a DNS lookup; on Linux (root/CAP_NET_RAW) DNS answers and TLS
+      SNI/HTTP Host domains appear; capture errors surface in Settings.
 - [ ] Upgrading from a v0.2.0 `netpulse` data directory copies the old DB and
       config into the new `monnet` directory without overwriting existing files.
 - [ ] Pause/Resume from header and tray; closing hides to tray when enabled and

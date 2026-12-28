@@ -63,6 +63,11 @@ export function monthOfToday(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 }
 
+export function domainSummary(domains?: string[] | null): string {
+  if (!domains || domains.length === 0) return ""
+  return domains.length > 1 ? `${domains[0]} +${domains.length - 1}` : domains[0]
+}
+
 export function monogram(name: string): string {
   const clean = name.replace(/[^A-Za-z0-9]/g, "")
   return (clean[0] ?? "?").toUpperCase()

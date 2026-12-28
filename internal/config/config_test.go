@@ -8,7 +8,7 @@ import (
 
 func TestDefaultAndNormalize(t *testing.T) {
 	cfg := Default()
-	if !cfg.CloseToTray || !cfg.ResolveDomains || cfg.RetentionDays != DefaultRetentionDays || cfg.Theme != ThemeLight {
+	if !cfg.CloseToTray || !cfg.CaptureDomains || cfg.RetentionDays != DefaultRetentionDays || cfg.Theme != ThemeLight {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	cfg.RetentionDays = 0
@@ -35,7 +35,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if got != Default() {
 		t.Fatalf("missing file defaults mismatch: %+v", got)
 	}
-	want := Config{CloseToTray: false, StartMinimized: true, LaunchAtLogin: true, MonthlyCapGB: 12, RetentionDays: 30, Theme: ThemeDark, ResolveDomains: true}
+	want := Config{CloseToTray: false, StartMinimized: true, LaunchAtLogin: true, MonthlyCapGB: 12, RetentionDays: 30, Theme: ThemeDark, CaptureDomains: true}
 	if err := Save(path, want); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestLegacyConfigWithoutResolveDomainsDefaultsOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.ResolveDomains {
+	if !cfg.CaptureDomains {
 		t.Fatal("legacy config without resolve_domains should keep the default (enabled)")
 	}
 	if cfg.Theme != ThemeDark || cfg.MonthlyCapGB != 160 {

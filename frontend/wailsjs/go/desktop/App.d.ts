@@ -26,13 +26,13 @@ export function GetRemotes(arg1:string,arg2:string,arg3:boolean):Promise<desktop
 
 export function GetSettings():Promise<desktop.SettingsData>;
 
+export function SetCaptureDomains(arg1:boolean):Promise<desktop.ConfigView>;
+
 export function SetCloseToTray(arg1:boolean):Promise<desktop.ConfigView>;
 
 export function SetLaunchAtLogin(arg1:boolean):Promise<desktop.ConfigView>;
 
 export function SetPaused(arg1:boolean):Promise<desktop.TickView>;
-
-export function SetResolveDomains(arg1:boolean):Promise<desktop.ConfigView>;
 
 export function SetStartMinimized(arg1:boolean):Promise<desktop.ConfigView>;
 

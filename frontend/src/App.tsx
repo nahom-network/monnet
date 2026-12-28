@@ -104,6 +104,7 @@ function Workspace({ initial }: { initial: Bootstrap }) {
     live: initial.live,
     status: initial.status,
     paused: initial.live.paused,
+    capture: initial.capture,
   })
   const [dailyUi, setDailyUi] = useState<DailyUiState>({
     day: initial.today,
@@ -232,6 +233,7 @@ function Workspace({ initial }: { initial: Bootstrap }) {
                 dataPath={initial.dataPath}
                 configPath={initial.configPath}
                 autostartPath={initial.autostartPath}
+                capture={tick.capture}
                 onConfigChange={handleConfigChange}
               />
             ) : null}

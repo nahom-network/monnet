@@ -6,6 +6,52 @@ All notable changes to monnet are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- **Passive domain attribution (no reverse DNS).** Remote IPs now show domains
+  learned from actual traffic:
+  - **Windows:** a built-in `Microsoft-Windows-DNS-Client` ETW consumer
+    (`monnet-Domains` session) reads event 3008 (query completed) and maps the
+    queried `QueryName` to the IPv4/IPv6 answers in `QueryResults`.
+  - **Linux:** an `AF_PACKET` raw-socket capture backend extracts DNS A/AAAA
+    answers, TLS ClientHello SNI and HTTP `Host` headers via a bounded TCP
+    flow-reassembly/parser pipeline.
+- `internal/domains`: domain manager/cache, pure packet parsers for DNS, TLS
+  ClientHello SNI, HTTP Host and IPv4/IPv6/Ethernet/VLAN, Windows ETW and Linux
+  packet-capture backends, capture status reporting, and unit tests with
+  synthetic packets.
+- New SQLite `remote_domains` cache (IP/port/protocol/domain/last_seen/
+  seen_count) with `SaveDomain` and `DomainCache`.
+- Domain names are displayed beside remote IPs in the Remote IPs leaderboard,
+  daily/monthly app rows, Overview/Monthly top-remote lists and top-IP stat
+  cards (`+N` for multiple domains, full list in tooltip), are searchable, and
+  the remote-IP CSV export gains a semicolon-separated `domains` column.
+- New **Capture domain names** toggle (`capture_domains`, default enabled,
+  RPC `SetCaptureDomains`) and a Domain capture status/error row in Settings'
+  Collector health panel.
+- Windows manifest now requests **Administrator** (`requireAdministrator`), so
+  ETW traffic, remote IPs and DNS-Client ETW domain capture work after the UAC
+  prompt.
+- Tests for domain normalization, Windows QueryResults parsing, manager
+  persistence/toggle/preload/clear, synthetic TLS/HTTP/DNS packet capture, and
+  TCP segmentation reassembly.
+
+### Changed
+
+- Removed all reverse-DNS behavior and documentation. `internal/hostnames`,
+  `resolve_domains`, `SetResolveDomains`, `remote_hosts`, and PTR lookups are
+  gone; legacy configs default `capture_domains` to enabled and the old
+  `remote_hosts` table is dropped on open.
+- Privacy documentation now states that domain attribution is capture-based:
+  Windows reads DNS Client ETW events; Linux inspects packet frames transiently
+  for DNS answers, TLS SNI and HTTP Host and never persists/transmits payload
+  contents. The previous "no packet payloads" claim has been removed.
+- `Clear all history` now clears cached domains too.
+- Windows builds require the WebView2 Runtime and run elevated; Linux domain
+  capture requires root or `CAP_NET_RAW`.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added
@@ -146,7 +192,8 @@ First public release.
 - Documentation: README, feature specification, architecture, AGENTS.md,
   CONTRIBUTING, Code of Conduct, Security policy, changelog, issue/PR templates.
 
-[Unreleased]: https://github.com/nahom-network/monnet/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/nahom-network/monnet/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/nahom-network/monnet/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nahom-network/monnet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nahom-network/monnet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/nahom-network/monnet/releases/tag/v0.1.0

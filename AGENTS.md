@@ -32,10 +32,13 @@ is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The visual rules are
 - **Never commit secrets, tokens, real user data or generated local databases.**
 - **Keep the app local-only.** Do not add telemetry, analytics, auto-updaters
   that phone home, remote fonts/scripts/CDNs, or network calls from the app
-  itself without an explicit product decision and docs/privacy update. The one
-  approved network feature is optional reverse-DNS (PTR) resolution for observed
-  remote IPs through the system resolver (`internal/hostnames`), controlled by
-  `resolve_domains` and cached locally.
+  itself without an explicit product decision and docs/privacy update. Domain
+  attribution is capture-based, never reverse DNS: Windows uses the built-in
+  DNS-Client ETW provider (`internal/domains/capture_windows.go`), Linux uses an
+  AF_PACKET raw socket for DNS answers, TLS ClientHello SNI and HTTP Host
+  (`capture_linux.go`). Packet contents may be inspected transiently to extract
+  domains but must never be persisted or transmitted; docs must not claim "no
+  packet payload" inspection. Controlled by `capture_domains`.
 - **Do not silently degrade.** If a collector cannot start, use the fallback
   and surface the limited mode in `Collector.Status()` and the UI.
 - **Cross-platform is required.** Any change under `internal/collector`,
@@ -71,7 +74,7 @@ make run                        # frontend + run with /tmp/monnet-dev
 go test ./...                   # all unit tests
 go test -race ./internal/collector ./internal/config ./internal/format \
   ./internal/model ./internal/report ./internal/service ./internal/store \
-  ./internal/desktop ./internal/hostnames
+  ./internal/desktop ./internal/domains
 go vet ./...
 ./scripts/gen-ebpf.sh           # regenerate eBPF bindings (needs clang/bpftool)
 ```
@@ -105,9 +108,9 @@ service
    ├─ aggregates in memory by (local day, app) and (local day, app, IP, port, proto)
    ├─ 1s tick: live rates + 90-point history → Flush() → checkAlerts()
    └─ writes batches via store.AddUsage() (one SQLite transaction)
-store (pure-Go modernc SQLite, WAL; usage tables + remote_hosts DNS cache)
+store (pure-Go modernc SQLite, WAL; usage tables + remote_domains cache)
 report (pure functions: sorting/filtering, remote-IP aggregation, CSV)
-internal/hostnames (reverse-DNS resolver, TTL cache, bounded concurrency)
+internal/domains (passive DNS + SNI/Host capture, parsers, domain cache)
 ```
 
 Key types:
@@ -124,14 +127,38 @@ Key types:
   fatal failure; `Status()` reports current mode, detail, limitation and error.
 - `desktop.App` — owns Wails lifecycle, config mutations, tray, notifications and
   RPC methods. DTOs in `view.go` use camelCase JSON tags; frontend types mirror
-  them in `frontend/src/lib/api.ts`. It also owns a `hostnames.Resolver`, which
-  attaches cached PTR hostnames to remote rows/top-IP fields when
-  `config.ResolveDomains` is enabled.
-- `hostnames.Resolver` — resolves PTR names for distinct remote IPs seen in the
-  last 60 days via `net.DefaultResolver.LookupAddr`, with a 2s timeout, 4
-  concurrent lookups, 7-day success TTL, 1-hour failure TTL and a non-blocking
-  `Wake()`. Results are persisted in `remote_hosts`; `ClearAll` intentionally
-  keeps this cache.
+  them in `frontend/src/lib/api.ts`. It also owns a `domains.Manager`, which
+  attaches cached domains to remote rows/top-IP fields when
+  `config.CaptureDomains` is enabled and exposes capture status in
+  `Bootstrap`/`TickView`/`SettingsData`.
+- `domains.Manager` (`internal/domains/domain.go`) — in-memory IP→domains cache
+  preloaded from `store.DomainCache()`, persisted through `store.SaveDomain()`
+  into `remote_domains`, and a `Run(ctx)` loop that starts/retries the platform
+  capture backend and cancels it when disabled. `DomainsForIP(ip)` returns unique
+  domains newest-first. `Clear()` drops memory after `ClearAll`. Observations
+  with port 0/protocol `""` are IP-wide DNS mappings; SNI/Host observations use
+  the remote destination IP/port and protocol `TCP`.
+- `domains.PacketInspector` (`internal/domains/packet.go`) — pure packet parsing
+  used by the Linux backend and unit tests: Ethernet/VLAN/raw-IP decoding,
+  IPv4/IPv6 (+ extension headers), UDP DNS response parsing (A/AAAA,
+  compression pointers), TCP first-payload reassembly with bounded buffers and
+  flow table, TLS ClientHello SNI parser (multi-record handshake) and HTTP
+  request `Host` parser. Malformed input must be ignored safely. `NormalizeDomain`
+  strips ports/trailing dots, lowercases, rejects IP literals/single labels and
+  validates DNS labels. `ExtractIPsFromText` parses Windows DNS QueryResults
+  strings (semicolon/space-separated, tolerating `type: 5 name:` tokens).
+- Windows domain backend (`capture_windows.go`) — real-time ETW session
+  `monnet-Domains`, provider `Microsoft-Windows-DNS-Client` level `0xff`,
+  MatchAnyKeyword `0x400000000000`, filters provider GUID
+  `{1C95126E-7EEA-49A9-A3FE-A378B03DDB4D}` + event 3008, checks QueryStatus==0,
+  emits QueryResults IPs for QueryName. No third-party driver. The Windows
+  manifest (`build/windows/wails.exe.manifest`) requests `requireAdministrator`,
+  so release builds trigger UAC and ETW has privileges.
+- Linux domain backend (`capture_linux.go`) — `AF_PACKET`/`SOCK_RAW` bound to all
+  interfaces (`ETH_P_ALL`, 300ms receive timeout), requires root or
+  `CAP_NET_RAW`; feeds captured frames into `PacketInspector`. macOS/other
+  platforms return `ErrUnsupported` (nettop does not expose remote peers or
+  payloads).
 
 ## Platform collector notes
 
@@ -214,15 +241,17 @@ Key types:
   expected validation failures rather than panicking. Keep JSON tags camelCase.
   Regenerate `frontend/wailsjs` and commit; `wails generate module` compiles
   with the `bindings` tag and needs `frontend/dist` to exist.
-- **Reverse-DNS hostnames:** `resolve_domains` defaults to true (and missing
-  fields in legacy configs stay true). `GetOverview`/`GetDaily`/`GetMonthly`/
-  `GetRemotes` attach hostnames via `aggregateRemoteIPs`/`topEndpointByApp`;
-  `SetResolveDomains` persists the toggle, flips the resolver and hides cached
-  names immediately when off. `ExportRemotesCSV` writes `hostname` after
-  `remote_ip`. `report.FilterRemoteIPs` matches hostnames too. Do not block RPC
-  handlers on DNS: resolution happens in the background `hostnames.Run` loop,
-  woken every 5 ticks, and RPC only reads the in-memory cache.
-- **Events:** `monnet:tick` every second carries `{live, status, paused}`;
+- **Passive domain capture:** `capture_domains` defaults to true (legacy configs
+  without it stay true; the old v0.3.0 `resolve_domains` field is ignored).
+  `GetOverview`/`GetDaily`/`GetMonthly`/`GetRemotes` attach domains via
+  `aggregateRemoteIPs`/`topEndpointByApp`; `SetCaptureDomains` persists the
+  toggle, starts/stops the backend (`domains.SetEnabled`/`Wake`) and hides
+  cached domains immediately when off. `ExportRemotesCSV` writes a `domains`
+  column (semicolon-separated) after `remote_ip`. `report.FilterRemoteIPs`
+  matches domains too. RPC handlers only read the in-memory cache; capture runs
+  in `domains.Manager.Run`. `ClearHistory` calls `domains.Clear()` and store
+  `ClearAll` deletes `remote_domains`.
+- **Events:** `monnet:tick` every second carries `{live, status, paused, capture}`;
   `monnet:alert` carries cap alert text/bytes. Event-only payload types are not
   generated by Wails; declare them manually in `frontend/src/lib/api.ts`
   (`TickView`, `AlertView`). Frontend ignores ticks while
@@ -243,11 +272,13 @@ Key types:
   90-slot timeline, 1.75px lines, hover crosshair/tooltip, empty-state text) and
   `MonthChart` (stacked daily bars with top-rounded paths, hover tooltip).
   Guard single/empty series; use `vector-effect: non-scaling-stroke`.
-- **Hostname display:** remote IP rows show the IP followed by its muted mono
-  hostname inline (with the top app below); app rows show the hostname as the
-  second line of the Top remote IP column (fallback: bytes); compact top-IP
-  cards fall back to bytes when no PTR name exists. When absent, show no fake
-  placeholder. Remote IP CSV export includes the hostname column.
+- **Domain display:** remote IP rows show the IP followed inline by its newest
+  observed domain (`+N` for additional domains, full list in the title); app
+  rows show the same summary as the second line of the Top remote IP column
+  (fallback: bytes); compact top-IP cards fall back to bytes when no domain is
+  known. When absent, show no fake placeholder. Remote IP CSV export includes
+  the semicolon-separated `domains` column. Settings shows the Domain capture
+  status/error from `TickView.capture`.
 - **Design tokens:** CSS variables in `frontend/src/index.css` for light/dark:
   canvas `#fafafa` / `#111111`, cards `#ffffff` / `#1b1b1b`, hairline `#ebebeb` /
   `#2f2f2f`, foreground `#171717` / `#fafafa`, terminal green `#297a3a` /
@@ -286,12 +317,14 @@ Key types:
   column order covered by `internal/report` tests. Export functions sort all
   rows for the period by the selected order (search filter is a view filter).
 - Config is normalized in `config.Config.Normalize`; writes are atomic
-  (`config.Save`). Keep defaults backward compatible: `resolve_domains` defaults
+  (`config.Save`). Keep defaults backward compatible: `capture_domains` defaults
   true, and loading a config that predates the field keeps true.
-- Hostname cache rows (`remote_hosts(ip PK, hostname, resolved_at)`) store empty
-  hostnames for failed/empty PTR responses. Resolver freshness is success
-  7 days / failure 1 hour; age is computed from `resolved_at`. A missing/failed
-  PTR lookup must leave UI hostnames blank, never invent a domain.
+- Domain cache rows (`remote_domains(remote_ip, remote_port, protocol, domain,
+  last_seen, seen_count)`) are upserted on each observation; port 0 + empty
+  protocol marks an IP-wide DNS mapping. `SaveDomain` ignores empty IP/domain;
+  `ClearAll` deletes `remote_domains`; the old `remote_hosts` table is dropped
+  when the schema is ensured. A missing/failed capture must leave UI domains
+  blank, never invent a domain.
 
 ## Testing expectations
 
@@ -312,11 +345,13 @@ Key types:
   `dbus-run-session`; `xdotool key alt+F4` sends a real window-manager close
   (xdotool `windowclose` destroys the X window without firing WM_DELETE and is
   not a valid close-to-tray test).
-- Hostname tests in `internal/hostnames/resolver_test.go` inject `lookup` and
-  `now`; cover TTL retries, failed lookups, disabled mode, old-IP cutoff and
-  cache preload. `store_test.go` covers `SaveHostname`/`HostnameCache`/
-  `RemoteIPsSince`. `main_test.go` covers legacy data migration and env/flag
-  precedence.
+- Domain tests in `internal/domains/domains_test.go` cover domain
+  normalization, Windows QueryResults extraction, manager persistence/toggle/
+  preload/clear, synthetic TLS ClientHello SNI across TCP segments, HTTP Host,
+  DNS responses and non-domain traffic. `store_test.go` covers `SaveDomain`/
+  `DomainCache`/`ClearAll`. `main_test.go` covers legacy data migration and
+  env/flag precedence. Packet parsers must stay bounds-safe and unit-tested
+  against truncated/malformed frames when changed.
 - When changing eBPF C, run `./scripts/gen-ebpf.sh`; `TestEmbeddedTrafficObject`
   asserts maps/programs and the 32-byte flow key size.
 
@@ -335,7 +370,7 @@ Key types:
    git push origin vX.Y.Z
    ```
 5. `.github/workflows/release.yml` runs on `v*` tags. It builds:
-   - `monnet-windows-amd64.exe` (Windows runner, Wails/Pure Go)
+   - `monnet-windows-amd64.exe` (Windows runner, Wails/Pure Go; manifest requests Administrator for ETW + DNS-Client domain capture)
    - `monnet-linux-amd64` (Ubuntu runner, WebKit2GTK 4.1 + `webkit2_41`)
    - `monnet-macos-arm64` (macOS runner, cgo, raw `-nopackage` binary)
    and publishes them with `SHA256SUMS` and generated release notes using
@@ -364,10 +399,13 @@ Version is injected with:
 - No signatures on release binaries; verify with `SHA256SUMS`.
 - Linux tray requires a StatusNotifier/AppIndicator host; without it, closing
   to tray can leave no tray icon, so users can disable close-to-tray in Settings.
-- Reverse-DNS hostnames only exist when an IP has a PTR record and the OS
-  resolver can reach DNS; CDN PTR names may not match the website's brand. The
-  feature can be disabled in Settings, which skips all lookups and hides cached
-  names.
+- Domain attribution is capture-based: Windows needs elevation (manifest
+  requests Administrator) and sees only queries that go through the Windows DNS
+  Client (some browser DoH resolvers bypass it); Linux needs root/CAP_NET_RAW
+  and observes DNS answers plus TLS SNI/HTTP Host on captured interfaces; QUIC
+  without observable SNI, ECH and macOS (nettop) yield no domains. Shared CDN IPs
+  can list multiple domains. Disabling Capture domain names stops capture and
+  hides cached domains.
 - Wails `wails generate module` compiles the app with the `bindings` tag; it
   requires `frontend/dist` to exist (run `pnpm --dir frontend build` first if
   the directory is missing).

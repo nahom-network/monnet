@@ -40,6 +40,7 @@ import {
 import {
   addDays,
   dayLabel,
+  domainSummary,
   formatBytes,
   plural,
   todayStr,
@@ -171,7 +172,7 @@ export function DailyPage({
               mono
               caption={
                 data.topIp
-                  ? data.topIpHostname ||
+                  ? domainSummary(data.topIpDomains) ||
                     `${data.topIpApp || "Unknown app"} · ${formatBytes(data.topIpBytes)}`
                   : "No endpoint attribution"
               }

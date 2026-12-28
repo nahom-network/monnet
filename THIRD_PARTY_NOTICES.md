@@ -53,14 +53,17 @@ packages and their licenses:
 
 ## Runtime platform components
 
-- **Windows:** ETW (`Microsoft-Windows-Kernel-Network`), Win32 APIs and the
-  WebView2 Runtime are provided by the operating system. Wails' pure-Go WebView2
-  loader downloads/uses Microsoft's WebView2 bootstrapper if the runtime is
-  missing.
+- **Windows:** ETW (`Microsoft-Windows-Kernel-Network` and
+  `Microsoft-Windows-DNS-Client`), Win32 APIs and the WebView2 Runtime are
+  provided by the operating system. Wails' pure-Go WebView2 loader
+  downloads/uses Microsoft's WebView2 bootstrapper if the runtime is missing.
+  Domain extraction on Windows uses the built-in DNS Client ETW provider and
+  does not bundle a packet-capture driver.
 - **Linux:** WebKit2GTK 4.1, GTK 3 and libsoup 3 provide the embedded webview
   and are linked dynamically at build time. eBPF tracing uses kernel kprobes and
   is built with clang + libbpf headers; generated BPF object code is derived
-  from the C source in `internal/collector/bpf/`.
+  from the C source in `internal/collector/bpf/`. Domain capture uses the
+  kernel's `AF_PACKET` socket interface (no bundled driver).
 - **macOS:** WKWebView/WebKit and Cocoa are system frameworks. monnet invokes
   Apple's `/usr/bin/nettop` with its standard command line interface. monnet is
   not affiliated with or endorsed by Apple.

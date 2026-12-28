@@ -139,55 +139,67 @@ func TestEndpointsPruneAndClear(t *testing.T) {
 	}
 }
 
-func TestHostnameCacheAndRemoteIPs(t *testing.T) {
+func TestDomainCache(t *testing.T) {
 	st := openTestStore(t)
-	err := st.AddUsage(nil, []EndpointAccum{
-		{Day: "2026-12-01", AppKey: "chrome", App: "Chrome", RemoteIP: "142.250.72.14", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
-		{Day: "2026-12-02", AppKey: "chrome", App: "Chrome", RemoteIP: "142.250.72.14", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
-		{Day: "2026-12-02", AppKey: "chrome", App: "Chrome", RemoteIP: "1.1.1.1", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
-		{Day: "2026-11-01", AppKey: "chrome", App: "Chrome", RemoteIP: "9.9.9.9", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
-	})
-	if err != nil {
+	seen := time.Unix(1_800_000_000, 0).UTC()
+	if err := st.SaveDomain("142.250.72.14", 443, "TCP", "www.google.com", seen); err != nil {
 		t.Fatal(err)
 	}
-	ips, err := st.RemoteIPsSince("2026-12-01")
-	if err != nil {
+	if err := st.SaveDomain("142.250.72.14", 443, "TCP", "www.google.com", seen.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if len(ips) != 2 || ips[0] != "1.1.1.1" || ips[1] != "142.250.72.14" {
-		t.Fatalf("RemoteIPsSince = %v", ips)
+	if err := st.SaveDomain("142.250.72.14", 0, "", "youtube.com", seen.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveDomain("140.82.112.3", 443, "TCP", "github.com", seen); err != nil {
+		t.Fatal(err)
+	}
+	// Empty IP/domain observations are ignored.
+	if err := st.SaveDomain("", 443, "TCP", "ignored.test", seen); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveDomain("1.1.1.1", 443, "TCP", "", seen); err != nil {
+		t.Fatal(err)
 	}
 
-	resolvedAt := time.Unix(1_800_000_000, 0).UTC()
-	if err := st.SaveHostname("142.250.72.14", "lga25s71-in-f14.1e100.net", resolvedAt); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.SaveHostname("1.1.1.1", "", resolvedAt); err != nil {
-		t.Fatal(err)
-	}
-	// Upsert replaces the previous answer.
-	if err := st.SaveHostname("1.1.1.1", "one.one.one.one", resolvedAt.Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	cache, err := st.HostnameCache()
+	cache, err := st.DomainCache()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cache) != 2 {
-		t.Fatalf("cache entries = %d, want 2", len(cache))
+	if len(cache) != 3 {
+		t.Fatalf("domain cache rows = %d, want 3: %+v", len(cache), cache)
 	}
-	if cache["142.250.72.14"].Hostname != "lga25s71-in-f14.1e100.net" || !cache["142.250.72.14"].ResolvedAt.Equal(resolvedAt) {
-		t.Errorf("unexpected cache entry: %+v", cache["142.250.72.14"])
+	// Ordered by IP ascending, then most recently seen first.
+	if cache[0].RemoteIP != "140.82.112.3" || cache[0].Domain != "github.com" {
+		t.Errorf("unexpected first entry: %+v", cache[0])
 	}
-	if cache["1.1.1.1"].Hostname != "one.one.one.one" || !cache["1.1.1.1"].ResolvedAt.Equal(resolvedAt.Add(time.Hour)) {
-		t.Errorf("unexpected upserted cache entry: %+v", cache["1.1.1.1"])
+	if cache[1].RemoteIP != "142.250.72.14" || cache[1].Domain != "youtube.com" || cache[1].RemotePort != 0 || cache[1].Protocol != "" {
+		t.Errorf("unexpected IP-wide entry: %+v", cache[1])
 	}
-	// Clearing usage history keeps the DNS cache.
+	if cache[2].Domain != "www.google.com" || cache[2].SeenCount != 2 || !cache[2].LastSeen.Equal(seen.Add(time.Minute)) {
+		t.Errorf("unexpected upserted entry: %+v", cache[2])
+	}
+	if cache[2].RemotePort != 443 || cache[2].Protocol != "TCP" {
+		t.Errorf("unexpected endpoint fields: %+v", cache[2])
+	}
+}
+
+func TestClearAllRemovesDomains(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.AddUsage([]UsageAccum{{Day: "2026-12-28", AppKey: "chrome", App: "Chrome", RxBytes: 1}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveDomain("1.1.1.1", 0, "", "one.one.one.one", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.ClearAll(); err != nil {
 		t.Fatal(err)
 	}
-	cache, _ = st.HostnameCache()
-	if len(cache) != 2 {
-		t.Errorf("ClearAll should keep hostname cache, got %d entries", len(cache))
+	cache, err := st.DomainCache()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cache) != 0 {
+		t.Fatalf("ClearAll should clear cached domains, got %+v", cache)
 	}
 }

@@ -76,11 +76,11 @@ func TestAggregateRemoteIPs(t *testing.T) {
 	}
 	for i := range got {
 		if got[i].IP == "142.250.72.14" {
-			got[i].Hostname = "lga25s71-in-f14.1e100.net"
+			got[i].Domains = []string{"www.google.com", "youtube.com"}
 		}
 	}
-	if filtered := FilterRemoteIPs(got, "1e100"); len(filtered) != 1 || filtered[0].IP != "142.250.72.14" {
-		t.Fatalf("filter by hostname: %+v", filtered)
+	if filtered := FilterRemoteIPs(got, "youtube"); len(filtered) != 1 || filtered[0].IP != "142.250.72.14" {
+		t.Fatalf("filter by domain: %+v", filtered)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestWriteCSVs(t *testing.T) {
 	}
 
 	buf.Reset()
-	rows := []RemoteIP{{IP: "1.2.3.4", Hostname: "host.example.test", TopApp: "Chrome", Apps: []string{"Chrome", "Slack"}, Ports: []string{"443/TCP"}, RxBytes: 10, TxBytes: 5}}
+	rows := []RemoteIP{{IP: "1.2.3.4", Domains: []string{"host.example.test", "cdn.example.test"}, TopApp: "Chrome", Apps: []string{"Chrome", "Slack"}, Ports: []string{"443/TCP"}, RxBytes: 10, TxBytes: 5}}
 	if err := WriteRemoteIPsCSV(&buf, "2026-12", rows); err != nil {
 		t.Fatal(err)
 	}
@@ -123,11 +123,11 @@ func TestWriteCSVs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recs) != 2 || recs[1][1] != "1.2.3.4" || recs[1][2] != "host.example.test" || recs[1][4] != "Chrome; Slack" || recs[1][8] != "15" {
+	if len(recs) != 2 || recs[1][1] != "1.2.3.4" || recs[1][2] != "host.example.test; cdn.example.test" || recs[1][4] != "Chrome; Slack" || recs[1][8] != "15" {
 		t.Fatalf("unexpected remote csv: %v", recs)
 	}
-	if recs[0][2] != "hostname" {
-		t.Fatalf("expected hostname column in header: %v", recs[0])
+	if recs[0][2] != "domains" {
+		t.Fatalf("expected domains column in header: %v", recs[0])
 	}
 }
 

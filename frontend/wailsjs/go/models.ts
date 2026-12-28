@@ -7,7 +7,7 @@ export namespace desktop {
 	    monthlyCapGb: number;
 	    retentionDays: number;
 	    theme: string;
-	    resolveDomains: boolean;
+	    captureDomains: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ConfigView(source);
@@ -21,7 +21,7 @@ export namespace desktop {
 	        this.monthlyCapGb = source["monthlyCapGb"];
 	        this.retentionDays = source["retentionDays"];
 	        this.theme = source["theme"];
-	        this.resolveDomains = source["resolveDomains"];
+	        this.captureDomains = source["captureDomains"];
 	    }
 	}
 	export class ActionResult {
@@ -67,7 +67,7 @@ export namespace desktop {
 	    total: number;
 	    share: number;
 	    topIp: string;
-	    topIpHostname: string;
+	    topIpDomains: string[];
 	    topIpBytes: number;
 	
 	    static createFrom(source: any = {}) {
@@ -84,8 +84,26 @@ export namespace desktop {
 	        this.total = source["total"];
 	        this.share = source["share"];
 	        this.topIp = source["topIp"];
-	        this.topIpHostname = source["topIpHostname"];
+	        this.topIpDomains = source["topIpDomains"];
 	        this.topIpBytes = source["topIpBytes"];
+	    }
+	}
+	export class DomainCaptureView {
+	    mode: string;
+	    active: boolean;
+	    enabled: boolean;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DomainCaptureView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.active = source["active"];
+	        this.enabled = source["enabled"];
+	        this.error = source["error"];
 	    }
 	}
 	export class SortOrderView {
@@ -197,6 +215,7 @@ export namespace desktop {
 	    today: string;
 	    month: string;
 	    sortOrders: SortOrderView[];
+	    capture: DomainCaptureView;
 	
 	    static createFrom(source: any = {}) {
 	        return new Bootstrap(source);
@@ -216,6 +235,7 @@ export namespace desktop {
 	        this.today = source["today"];
 	        this.month = source["month"];
 	        this.sortOrders = this.convertValues(source["sortOrders"], SortOrderView);
+	        this.capture = this.convertValues(source["capture"], DomainCaptureView);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -285,7 +305,7 @@ export namespace desktop {
 	    appCount: number;
 	    filteredCount: number;
 	    topIp: string;
-	    topIpHostname: string;
+	    topIpDomains: string[];
 	    topIpApp: string;
 	    topIpBytes: number;
 	
@@ -304,7 +324,7 @@ export namespace desktop {
 	        this.appCount = source["appCount"];
 	        this.filteredCount = source["filteredCount"];
 	        this.topIp = source["topIp"];
-	        this.topIpHostname = source["topIpHostname"];
+	        this.topIpDomains = source["topIpDomains"];
 	        this.topIpApp = source["topIpApp"];
 	        this.topIpBytes = source["topIpBytes"];
 	    }
@@ -347,6 +367,7 @@ export namespace desktop {
 	        this.total = source["total"];
 	    }
 	}
+	
 	export class ExportResult {
 	    ok: boolean;
 	    canceled: boolean;
@@ -368,7 +389,7 @@ export namespace desktop {
 	
 	export class RemoteRowView {
 	    ip: string;
-	    hostname: string;
+	    domains: string[];
 	    rxBytes: number;
 	    txBytes: number;
 	    total: number;
@@ -384,7 +405,7 @@ export namespace desktop {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ip = source["ip"];
-	        this.hostname = source["hostname"];
+	        this.domains = source["domains"];
 	        this.rxBytes = source["rxBytes"];
 	        this.txBytes = source["txBytes"];
 	        this.total = source["total"];
@@ -518,7 +539,7 @@ export namespace desktop {
 	    attributed: number;
 	    attributedShare: number;
 	    topIp: string;
-	    topIpHostname: string;
+	    topIpDomains: string[];
 	    topIpApp: string;
 	    topIpBytes: number;
 	    uniqueCount: number;
@@ -539,7 +560,7 @@ export namespace desktop {
 	        this.attributed = source["attributed"];
 	        this.attributedShare = source["attributedShare"];
 	        this.topIp = source["topIp"];
-	        this.topIpHostname = source["topIpHostname"];
+	        this.topIpDomains = source["topIpDomains"];
 	        this.topIpApp = source["topIpApp"];
 	        this.topIpBytes = source["topIpBytes"];
 	        this.uniqueCount = source["uniqueCount"];
@@ -575,6 +596,7 @@ export namespace desktop {
 	    dataDir: string;
 	    autostartPath: string;
 	    platform: string;
+	    capture: DomainCaptureView;
 	
 	    static createFrom(source: any = {}) {
 	        return new SettingsData(source);
@@ -590,6 +612,7 @@ export namespace desktop {
 	        this.dataDir = source["dataDir"];
 	        this.autostartPath = source["autostartPath"];
 	        this.platform = source["platform"];
+	        this.capture = this.convertValues(source["capture"], DomainCaptureView);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -617,6 +640,7 @@ export namespace desktop {
 	    live: LiveView;
 	    status: StatusView;
 	    paused: boolean;
+	    capture: DomainCaptureView;
 	
 	    static createFrom(source: any = {}) {
 	        return new TickView(source);
@@ -627,6 +651,7 @@ export namespace desktop {
 	        this.live = this.convertValues(source["live"], LiveView);
 	        this.status = this.convertValues(source["status"], StatusView);
 	        this.paused = source["paused"];
+	        this.capture = this.convertValues(source["capture"], DomainCaptureView);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

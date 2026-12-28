@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.3.x   | Yes       |
-| < 0.3   | No        |
+| 0.4.x   | Yes       |
+| < 0.4   | No        |
 
 ## Reporting a vulnerability
 
@@ -30,12 +30,13 @@ you prefer otherwise.
 monnet is a local desktop app. Areas of particular interest:
 
 - Local privilege/permission mistakes in platform collectors
-- Abuse of reverse-DNS resolution (for example unsafe handling of PTR answers or unbounded lookup load)
+- Domain capture vulnerabilities: packet/DNS/TLS/HTTP parser memory safety, unbounded flow-buffer or packet-capture resource use, ETW session abuse, or exposure of captured domains to other local users
 - Wails binding/IPC exposure, unexpected webview navigation, or unsafe handling of RPC inputs
 - Frontend dependency or embedded-asset supply-chain issues
 - SQLite injection, path traversal, or unsafe file handling in exports/imports
-- Accidental collection or exfiltration of packet payloads, URLs, DNS history,
-  credentials, or telemetry
+- Accidental storage or exfiltration of packet payloads, page content/URLs,
+  credentials, browsing history, or telemetry (extracted domains and counters
+  are intentionally stored locally)
 - Release workflow or supply-chain weaknesses (for example, secrets exposed to
   pull request builds)
 - Denial of service from crafted local data/config files
@@ -43,31 +44,40 @@ monnet is a local desktop app. Areas of particular interest:
 The following are generally out of scope:
 
 - Missing code signing / notarization on release binaries (known limitation in
-  v0.3.0; verify downloads using `SHA256SUMS`)
-- The need for Administrator/root/CAP_BPF to obtain full per-app attribution
+  v0.4.0; verify downloads using `SHA256SUMS`)
+- The need for Administrator/root/CAP_BPF/CAP_NET_RAW to obtain full per-app, remote-IP and domain attribution (the Windows manifest requests Administrator)
 - Attack scenarios that already require local code execution as the same user
   or administrator
 - Vulnerabilities in third-party dependencies without a demonstrated impact on
   monnet (please also report those upstream)
 
-## Privacy design notes
+## Privacy and packet-handling notes
 
-monnet intentionally collects only:
+monnet intentionally stores only:
 
 - application display name and executable path
 - download/upload byte counts per local day
-- optional remote IP address, remote port and transport protocol per app/day
-- optional reverse-DNS PTR hostname for observed remote IPs (cached locally)
-- preferences (tray, startup, theme, cap, retention and reverse-DNS toggle)
+- remote IP address, remote port and transport protocol per app/day
+- domain names learned for remote IPs (cached locally)
+- preferences (tray, startup, theme, cap, retention and domain-capture toggle)
 
-It does not capture payloads, page URLs, browsing history or screenshots and
-sends no telemetry. When **Resolve domain names** is enabled (the default),
-monnet performs reverse-DNS (PTR) lookups for observed remote IPs through the
-operating system's DNS resolver and caches answers in the local SQLite
-database; this is the only outbound network request the app makes. Disabling
-the setting skips all lookups and hides cached hostnames. The database is
-stored locally in the user config directory (`monnet`; legacy v0.2.0
-`netpulse` data is copied once on first launch).
+Domain capture works locally and differs by platform:
+
+- **Windows:** the app runs elevated (manifest `requireAdministrator`) and reads
+  DNS Client ETW events (query name, status and returned IPv4/IPv6 answers) from
+  the built-in `Microsoft-Windows-DNS-Client` provider. It does not install a
+  kernel driver or read TLS/HTTP packet payloads on Windows.
+- **Linux:** the app opens an `AF_PACKET` raw socket (root or `CAP_NET_RAW`) and
+  transiently inspects captured frames: DNS responses, TLS ClientHello SNI and
+  HTTP `Host` headers are parsed in memory to extract domains; packet payload
+  bytes are not persisted.
+- **macOS:** remote-IP and domain attribution are unavailable via `nettop`.
+
+monnet does not store packet payloads, page content, URLs or screenshots and
+sends no telemetry. **Capture domain names** can be disabled in Settings, which
+stops capture and hides cached domains; **Clear all history** also removes cached
+domains. The database is stored locally in the user config directory (`monnet`;
+legacy v0.2.0 `netpulse` data is copied once on first launch).
 
 ## Release integrity
 

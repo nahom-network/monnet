@@ -2,7 +2,7 @@
 
 This document is the product contract for monnet. The **requested** features came
 from the initial brief; the **professional additions** were proposed before
-implementation and are part of v0.3.0 rather than future promises.
+implementation and are part of v0.4.0 rather than future promises.
 
 ## Requested
 
@@ -14,7 +14,7 @@ implementation and are part of v0.3.0 rather than future promises.
 | R4 | Per-application combined usage | Resolve traffic to the owning process/application. Each row shows download, upload and their combined total. |
 | R5 | Daily report | Pick a day (with previous/next/today navigation). Apps are ranked from most data used to least, with totals, share, and application count. |
 | R6 | Monthly filter | Browse usage by calendar month, including totals, daily averages, a per-day chart and a monthly per-application ranking. |
-| R7 | Remote IP attribution | Show which remote IP address received/sent the most data, overall and per selected period, with contributing apps, ports and the reverse-DNS hostname/domain beside each IP where one exists. The daily app report also shows each app's top remote IP and hostname. |
+| R7 | Remote IP attribution | Show which remote IP address received/sent the most data, overall and per selected period, with contributing apps, ports and the observed domain name(s) beside each IP. Domains come from passive DNS correlation and, where supported, packet-level TLS SNI / HTTP Host extraction — never reverse DNS. The daily app report also shows each app's top remote IP and domains. |
 | R8 | Cross-platform | Windows is the primary target; Linux and macOS are supported with platform collectors and graceful fallbacks. |
 | R9 | Release automation | GitHub Actions builds binaries for Windows, Linux and macOS on every version tag (`v*`) and attaches them (plus checksums) to a GitHub Release. |
 
@@ -34,10 +34,10 @@ implementation and are part of v0.3.0 rather than future promises.
 | P10 | Collector status and fallback | A diagnostics card reports the active collector, privilege requirements and errors. If per-process tracing is unavailable, monnet falls back to system-wide interface counters labelled "System (unattributed)" instead of silently showing zero. |
 | P11 | Single-instance guard | Prevents two copies from double-counting bytes and racing on the database. |
 | P12 | Theme preference | **Light (paper, default)**, obsidian **Dark**, or **System**, persisted in the local config and reflected in both the web UI and native window theme. Uses bundled Geist Sans/Mono variable typography and the monochrome Vercel-inspired tokens: hairline borders, 6px surfaces, obsidian actions, terminal-green functional accent, 2px spectrum strip. |
-| P13 | Privacy by design | No packet payload inspection, no telemetry, no network access of its own. All data stays in the local data directory. |
+| P13 | Privacy by design | Local-only storage with no telemetry and no cloud. Packet inspection for domain extraction happens transiently in memory (DNS answers plus TLS ClientHello SNI / HTTP Host on Linux; Windows uses the built-in DNS Client ETW provider) and payload contents are never persisted. All stored data stays in the local data directory. |
 | P14 | Data reset with confirmation | Clear all stored history from Settings behind an explicit confirmation dialog. |
 | P15 | Open-source project hygiene | README, AGENTS.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, CI, tests, license and architecture notes. |
-| P16 | Reverse-DNS hostnames | Resolve PTR hostnames for observed remote IPs through the system resolver, show them beside IPs in rows, top-IP cards and search, cache them locally in SQLite (7-day success / 1-hour failure TTL), include a `hostname` column in remote-IP CSV exports, and expose an on/off switch in Settings. |
+| P16 | Passive domain attribution | Learn domains from real traffic without reverse DNS: Windows uses the built-in DNS-Client ETW provider (event 3008 query names + returned IPs); Linux captures packets to parse DNS answers, TLS ClientHello SNI and HTTP Host headers. Cache IP→domain mappings locally in SQLite, show them beside IPs in rows, top-IP cards and search, include a `domains` column in remote-IP CSV exports, surface capture status/errors in Settings, and expose an on/off switch. The Windows app runs elevated (Administrator manifest) to enable ETW and capture. |
 
 ## Platform collection matrix
 
@@ -46,10 +46,18 @@ implementation and are part of v0.3.0 rather than future promises.
 | Windows 10/11 | ETW real-time session on `Microsoft-Windows-Kernel-Network` (TCP/UDP IPv4/IPv6 send/receive events, resolved to PIDs) | Yes — addresses/ports from ETW events | System-wide interface counters (`System (unattributed)`) |
 | Linux (amd64) | eBPF kprobes on TCP/UDP send/receive using CO-RE socket reads, per-PID counters (requires root or `CAP_BPF` + `CAP_PERFMON`) | Yes — remote address/port from the socket, when tracing is permitted | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
 | Linux (other architectures) | Not available | Not available | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
-| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.3.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
+| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.4.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
 
-## Non-goals for v0.3.0
+### Domain capture sources
 
-- Packet capture, payload inspection, URL/DNS history, firewall or blocking controls.
+| Platform | Domain source | Privileges |
+|----------|---------------|------------|
+| Windows 10/11 | `Microsoft-Windows-DNS-Client` ETW event 3008 (query completed): query name + returned IPv4/IPv6 answers; requires packet capture privilege/service | App manifest requests Administrator (UAC) |
+| Linux (all arches, capture) | `AF_PACKET` raw socket: DNS response answers, TLS ClientHello SNI and HTTP `Host` headers (first TCP client payload, reassembled across segments) | root or `CAP_NET_RAW` |
+| macOS | Not available (nettop does not expose peers or payloads) | — |
+
+## Non-goals for v0.4.0
+
+- Storing raw packet captures or payload contents, URL/browsing history, or firewall/blocking controls.
 - Router-wide or multi-device monitoring (monnet measures the computer it runs on).
 - Cloud sync, user accounts, or a remote dashboard.

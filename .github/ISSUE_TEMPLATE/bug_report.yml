@@ -12,7 +12,7 @@ body:
     attributes:
       label: monnet version
       description: Output of `monnet --version` or the release tag
-      placeholder: "0.3.0"
+      placeholder: "0.4.0"
     validations:
       required: true
   - type: dropdown

@@ -60,7 +60,7 @@ jobs:
         run: |
           go test -race ./internal/collector ./internal/config ./internal/format \
             ./internal/model ./internal/report ./internal/service ./internal/store \
-            ./internal/desktop ./internal/hostnames
+            ./internal/desktop ./internal/domains
 
       - name: Vet
         run: go vet ./...

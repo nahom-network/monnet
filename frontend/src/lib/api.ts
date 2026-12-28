@@ -21,6 +21,7 @@ export type ActionResult = desktop.ActionResult
 export type ExportResult = desktop.ExportResult
 export type CapView = desktop.CapView
 export type RatePointView = desktop.RatePointView
+export type DomainCaptureView = desktop.DomainCaptureView
 
 // Event payloads are emitted by the backend without being part of a bound
 // method signature, so they are declared structurally here.
@@ -28,6 +29,7 @@ export interface TickView {
   live: LiveView
   status: StatusView
   paused: boolean
+  capture: DomainCaptureView
 }
 
 export interface AlertView {

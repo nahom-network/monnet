@@ -33,7 +33,7 @@ func (a *App) GetBootstrap() Bootstrap {
 	}
 	return Bootstrap{
 		Version:       a.opts.Version,
-		Config:        ConfigView{CloseToTray: cfg.CloseToTray, StartMinimized: cfg.StartMinimized, LaunchAtLogin: cfg.LaunchAtLogin, MonthlyCapGB: cfg.MonthlyCapGB, RetentionDays: cfg.RetentionDays, Theme: cfg.Theme, ResolveDomains: cfg.ResolveDomains},
+		Config:        ConfigView{CloseToTray: cfg.CloseToTray, StartMinimized: cfg.StartMinimized, LaunchAtLogin: cfg.LaunchAtLogin, MonthlyCapGB: cfg.MonthlyCapGB, RetentionDays: cfg.RetentionDays, Theme: cfg.Theme, CaptureDomains: cfg.CaptureDomains},
 		Status:        a.statusView(),
 		Live:          a.liveView(),
 		DataPath:      a.dataPath(),
@@ -44,6 +44,7 @@ func (a *App) GetBootstrap() Bootstrap {
 		Today:         now.Format("2006-01-02"),
 		Month:         now.Format("2006-01"),
 		SortOrders:    orders,
+		Capture:       a.domainCaptureView(),
 	}
 }
 
@@ -54,26 +55,26 @@ func (a *App) dataPath() string {
 	return filepath.Join(a.opts.DataDir, "monnet.db")
 }
 
-// aggregateRemoteIPs collapses endpoint rows and attaches cached reverse-DNS
-// hostnames when domain resolution is enabled.
+// aggregateRemoteIPs collapses endpoint rows and attaches domain names learned
+// from passive DNS / packet inspection.
 func (a *App) aggregateRemoteIPs(rows []store.EndpointUsage) []report.RemoteIP {
 	out := report.AggregateRemoteIPs(rows)
-	if a.resolver == nil || !a.resolver.Enabled() {
+	if a.domains == nil {
 		return out
 	}
 	for i := range out {
-		out[i].Hostname = a.resolver.Hostname(out[i].IP)
+		out[i].Domains = a.domains.DomainsForIP(out[i].IP)
 	}
 	return out
 }
 
 func (a *App) topEndpointByApp(rows []store.EndpointUsage) map[string]report.RemoteIP {
 	out := report.TopEndpointByApp(rows)
-	if a.resolver == nil || !a.resolver.Enabled() {
+	if a.domains == nil {
 		return out
 	}
 	for key, value := range out {
-		value.Hostname = a.resolver.Hostname(value.IP)
+		value.Domains = a.domains.DomainsForIP(value.IP)
 		out[key] = value
 	}
 	return out
@@ -153,7 +154,7 @@ func (a *App) GetDaily(day, query string, order int) DailyData {
 	data.AppCount = len(apps)
 	if len(remotes) > 0 {
 		data.TopIP = remotes[0].IP
-		data.TopIPHostname = remotes[0].Hostname
+		data.TopIPDomains = nonNilStrings(remotes[0].Domains)
 		data.TopIPApp = remotes[0].TopApp
 		data.TopIPBytes = remotes[0].Total()
 	}
@@ -286,7 +287,7 @@ func (a *App) GetRemotes(period, query string, mostFirst bool) RemotesData {
 	data.UniqueCount = len(most)
 	if len(most) > 0 {
 		data.TopIP = most[0].IP
-		data.TopIPHostname = most[0].Hostname
+		data.TopIPDomains = nonNilStrings(most[0].Domains)
 		data.TopIPApp = most[0].TopApp
 		data.TopIPBytes = most[0].Total()
 	}
@@ -312,6 +313,7 @@ func (a *App) GetSettings() SettingsData {
 		DataDir:       a.opts.DataDir,
 		AutostartPath: autostart.Path(),
 		Platform:      runtime.GOOS,
+		Capture:       a.domainCaptureView(),
 	}
 }
 
@@ -383,24 +385,24 @@ func (a *App) SetLaunchAtLogin(enabled bool) (ConfigView, error) {
 	return a.configViewLocked(), nil
 }
 
-// SetResolveDomains persists whether reverse-DNS hostnames are looked up and
-// shown alongside remote IPs.
-func (a *App) SetResolveDomains(enabled bool) (ConfigView, error) {
+// SetCaptureDomains persists whether passive domain capture and display are
+// enabled. Disabling hides cached domains and stops the capture backend.
+func (a *App) SetCaptureDomains(enabled bool) (ConfigView, error) {
 	a.mu.Lock()
-	old := a.cfg.ResolveDomains
-	a.cfg.ResolveDomains = enabled
+	old := a.cfg.CaptureDomains
+	a.cfg.CaptureDomains = enabled
 	if err := a.saveConfigLocked(); err != nil {
-		a.cfg.ResolveDomains = old
+		a.cfg.CaptureDomains = old
 		cfg := a.configViewLocked()
 		a.mu.Unlock()
 		return cfg, err
 	}
 	cfg := a.configViewLocked()
 	a.mu.Unlock()
-	if a.resolver != nil {
-		a.resolver.SetEnabled(enabled)
+	if a.domains != nil {
+		a.domains.SetEnabled(enabled)
 		if enabled {
-			a.resolver.Wake()
+			a.domains.Wake()
 		}
 	}
 	return cfg, nil
@@ -477,6 +479,9 @@ func (a *App) ApplyRetention(days int) ActionResult {
 func (a *App) ClearHistory() ActionResult {
 	if err := a.opts.Service.ClearHistory(); err != nil {
 		return ActionResult{OK: false, Message: err.Error(), Config: a.configView()}
+	}
+	if a.domains != nil {
+		a.domains.Clear()
 	}
 	a.refreshTray()
 	return ActionResult{OK: true, Message: "All usage history cleared.", Config: a.configView()}

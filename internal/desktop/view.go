@@ -49,7 +49,7 @@ type ConfigView struct {
 	MonthlyCapGB   float64 `json:"monthlyCapGb"`
 	RetentionDays  int     `json:"retentionDays"`
 	Theme          string  `json:"theme"`
-	ResolveDomains bool    `json:"resolveDomains"`
+	CaptureDomains bool    `json:"captureDomains"`
 }
 
 type SortOrderView struct {
@@ -57,44 +57,52 @@ type SortOrderView struct {
 	Label string `json:"label"`
 }
 
+type DomainCaptureView struct {
+	Mode    string `json:"mode"`
+	Active  bool   `json:"active"`
+	Enabled bool   `json:"enabled"`
+	Error   string `json:"error"`
+}
+
 type Bootstrap struct {
-	Version       string          `json:"version"`
-	Config        ConfigView      `json:"config"`
-	Status        StatusView      `json:"status"`
-	Live          LiveView        `json:"live"`
-	DataPath      string          `json:"dataPath"`
-	DataDir       string          `json:"dataDir"`
-	ConfigPath    string          `json:"configPath"`
-	Platform      string          `json:"platform"`
-	AutostartPath string          `json:"autostartPath"`
-	Today         string          `json:"today"`
-	Month         string          `json:"month"`
-	SortOrders    []SortOrderView `json:"sortOrders"`
+	Version       string            `json:"version"`
+	Config        ConfigView        `json:"config"`
+	Status        StatusView        `json:"status"`
+	Live          LiveView          `json:"live"`
+	DataPath      string            `json:"dataPath"`
+	DataDir       string            `json:"dataDir"`
+	ConfigPath    string            `json:"configPath"`
+	Platform      string            `json:"platform"`
+	AutostartPath string            `json:"autostartPath"`
+	Today         string            `json:"today"`
+	Month         string            `json:"month"`
+	SortOrders    []SortOrderView   `json:"sortOrders"`
+	Capture       DomainCaptureView `json:"capture"`
 }
 
 type AppRowView struct {
-	AppKey        string  `json:"appKey"`
-	App           string  `json:"app"`
-	Path          string  `json:"path"`
-	RxBytes       int64   `json:"rxBytes"`
-	TxBytes       int64   `json:"txBytes"`
-	Total         int64   `json:"total"`
-	Share         float64 `json:"share"`
-	TopIP         string  `json:"topIp"`
-	TopIPHostname string  `json:"topIpHostname"`
-	TopIPBytes    int64   `json:"topIpBytes"`
+	AppKey       string   `json:"appKey"`
+	App          string   `json:"app"`
+	Path         string   `json:"path"`
+	RxBytes      int64    `json:"rxBytes"`
+	TxBytes      int64    `json:"txBytes"`
+	Total        int64    `json:"total"`
+	Share        float64  `json:"share"`
+	TopIP        string   `json:"topIp"`
+	TopIPDomains []string `json:"topIpDomains"`
+	TopIPBytes   int64    `json:"topIpBytes"`
 }
 
 type RemoteRowView struct {
-	IP       string   `json:"ip"`
-	Hostname string   `json:"hostname"`
-	RxBytes  int64    `json:"rxBytes"`
-	TxBytes  int64    `json:"txBytes"`
-	Total    int64    `json:"total"`
-	Share    float64  `json:"share"`
-	TopApp   string   `json:"topApp"`
-	Apps     []string `json:"apps"`
-	Ports    []string `json:"ports"`
+	IP      string   `json:"ip"`
+	Domains []string `json:"domains"`
+	RxBytes int64    `json:"rxBytes"`
+	TxBytes int64    `json:"txBytes"`
+	Total   int64    `json:"total"`
+	Share   float64  `json:"share"`
+	TopApp  string   `json:"topApp"`
+	Apps    []string `json:"apps"`
+	Ports   []string `json:"ports"`
 }
 
 type CapView struct {
@@ -132,7 +140,7 @@ type DailyData struct {
 	AppCount      int          `json:"appCount"`
 	FilteredCount int          `json:"filteredCount"`
 	TopIP         string       `json:"topIp"`
-	TopIPHostname string       `json:"topIpHostname"`
+	TopIPDomains  []string     `json:"topIpDomains"`
 	TopIPApp      string       `json:"topIpApp"`
 	TopIPBytes    int64        `json:"topIpBytes"`
 }
@@ -172,7 +180,7 @@ type RemotesData struct {
 	Attributed      int64           `json:"attributed"`
 	AttributedShare float64         `json:"attributedShare"`
 	TopIP           string          `json:"topIp"`
-	TopIPHostname   string          `json:"topIpHostname"`
+	TopIPDomains    []string        `json:"topIpDomains"`
 	TopIPApp        string          `json:"topIpApp"`
 	TopIPBytes      int64           `json:"topIpBytes"`
 	UniqueCount     int             `json:"uniqueCount"`
@@ -182,14 +190,15 @@ type RemotesData struct {
 }
 
 type SettingsData struct {
-	Config        ConfigView `json:"config"`
-	Status        StatusView `json:"status"`
-	Version       string     `json:"version"`
-	DataPath      string     `json:"dataPath"`
-	ConfigPath    string     `json:"configPath"`
-	DataDir       string     `json:"dataDir"`
-	AutostartPath string     `json:"autostartPath"`
-	Platform      string     `json:"platform"`
+	Config        ConfigView        `json:"config"`
+	Status        StatusView        `json:"status"`
+	Version       string            `json:"version"`
+	DataPath      string            `json:"dataPath"`
+	ConfigPath    string            `json:"configPath"`
+	DataDir       string            `json:"dataDir"`
+	AutostartPath string            `json:"autostartPath"`
+	Platform      string            `json:"platform"`
+	Capture       DomainCaptureView `json:"capture"`
 }
 
 type ActionResult struct {
@@ -216,9 +225,10 @@ type AlertView struct {
 
 // TickView is emitted every second on the "monnet:tick" event.
 type TickView struct {
-	Live   LiveView   `json:"live"`
-	Status StatusView `json:"status"`
-	Paused bool       `json:"paused"`
+	Live    LiveView          `json:"live"`
+	Status  StatusView        `json:"status"`
+	Paused  bool              `json:"paused"`
+	Capture DomainCaptureView `json:"capture"`
 }
 
 // ----- Builders -----
@@ -232,7 +242,7 @@ func (a *App) configViewLocked() ConfigView {
 		MonthlyCapGB:   c.MonthlyCapGB,
 		RetentionDays:  c.RetentionDays,
 		Theme:          c.Theme,
-		ResolveDomains: c.ResolveDomains,
+		CaptureDomains: c.CaptureDomains,
 	}
 }
 
@@ -301,9 +311,23 @@ func (a *App) liveView() LiveView {
 
 func (a *App) tickView() TickView {
 	return TickView{
-		Live:   a.liveView(),
-		Status: a.statusView(),
-		Paused: a.opts.Service.Paused(),
+		Live:    a.liveView(),
+		Status:  a.statusView(),
+		Paused:  a.opts.Service.Paused(),
+		Capture: a.domainCaptureView(),
+	}
+}
+
+func (a *App) domainCaptureView() DomainCaptureView {
+	if a.domains == nil {
+		return DomainCaptureView{Mode: "Domain capture unavailable", Enabled: false}
+	}
+	status := a.domains.Status()
+	return DomainCaptureView{
+		Mode:    status.Mode,
+		Active:  status.Active,
+		Enabled: status.Enabled,
+		Error:   status.Error,
 	}
 }
 
@@ -325,7 +349,7 @@ func appRowViews(apps []store.AppUsage, periodTotal int64, topByApp map[string]r
 		}
 		if top, ok := topByApp[app.AppKey]; ok {
 			row.TopIP = top.IP
-			row.TopIPHostname = top.Hostname
+			row.TopIPDomains = nonNilStrings(top.Domains)
 			row.TopIPBytes = top.Total()
 		}
 		out = append(out, row)
@@ -348,15 +372,15 @@ func remoteRowViews(rows []report.RemoteIP, periodTotal int64, limit int) []Remo
 			ports = []string{}
 		}
 		out = append(out, RemoteRowView{
-			IP:       r.IP,
-			Hostname: r.Hostname,
-			RxBytes:  r.RxBytes,
-			TxBytes:  r.TxBytes,
-			Total:    r.Total(),
-			Share:    report.Share(r.Total(), periodTotal),
-			TopApp:   r.TopApp,
-			Apps:     apps,
-			Ports:    ports,
+			IP:      r.IP,
+			Domains: nonNilStrings(r.Domains),
+			RxBytes: r.RxBytes,
+			TxBytes: r.TxBytes,
+			Total:   r.Total(),
+			Share:   report.Share(r.Total(), periodTotal),
+			TopApp:  r.TopApp,
+			Apps:    apps,
+			Ports:   ports,
 		})
 	}
 	return out
@@ -405,4 +429,11 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
 }
