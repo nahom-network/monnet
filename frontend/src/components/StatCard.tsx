@@ -37,7 +37,7 @@ export function StatCard({
           {value}
         </div>
         {caption ? (
-          <div className="mt-2.5 truncate text-[12px] leading-none text-muted-foreground">
+          <div className="mt-2.5 min-w-0 text-[12px] leading-snug text-muted-foreground">
             {caption}
           </div>
         ) : null}

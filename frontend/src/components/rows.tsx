@@ -1,5 +1,84 @@
 import type { AppRowView, RemoteRowView } from "@/lib/api"
 import { domainSummary, formatBytes, formatPercent, monogram, plural } from "@/lib/format"
+import {
+  ResizableHeaderCell,
+  useResizableTable,
+  type ResizableColumn,
+} from "@/components/ResizableTable"
+
+export const APP_COLUMNS: ResizableColumn[] = [
+  { key: "app", label: "Application", defaultWeight: 2.6, minWidth: 150 },
+  {
+    key: "topIp",
+    label: "Top remote IP",
+    defaultWeight: 1.25,
+    minWidth: 110,
+    hiddenAtOrBelow: 1240,
+  },
+  { key: "domain", label: "Domain", defaultWeight: 1.5, minWidth: 120 },
+  {
+    key: "share",
+    label: "Share",
+    defaultWeight: 1.05,
+    minWidth: 90,
+    hiddenAtOrBelow: 1100,
+  },
+  {
+    key: "download",
+    label: "Download",
+    defaultWeight: 0.85,
+    minWidth: 70,
+    align: "right",
+  },
+  {
+    key: "upload",
+    label: "Upload",
+    defaultWeight: 0.85,
+    minWidth: 70,
+    align: "right",
+  },
+  {
+    key: "total",
+    label: "Total",
+    defaultWeight: 0.85,
+    minWidth: 70,
+    align: "right",
+  },
+]
+
+export const REMOTE_COLUMNS: ResizableColumn[] = [
+  { key: "ip", label: "Remote IP", defaultWeight: 1.7, minWidth: 120 },
+  { key: "domain", label: "Domain", defaultWeight: 1.9, minWidth: 120 },
+  {
+    key: "ports",
+    label: "Ports / protocol",
+    defaultWeight: 1.15,
+    minWidth: 100,
+    hiddenAtOrBelow: 1100,
+  },
+  {
+    key: "io",
+    label: "Down / up",
+    defaultWeight: 1.0,
+    minWidth: 90,
+    align: "right",
+    hiddenAtOrBelow: 1240,
+  },
+  {
+    key: "share",
+    label: "Share",
+    defaultWeight: 0.95,
+    minWidth: 80,
+    hiddenAtOrBelow: 1100,
+  },
+  {
+    key: "total",
+    label: "Total",
+    defaultWeight: 0.8,
+    minWidth: 70,
+    align: "right",
+  },
+]
 
 function ShareBar({ share }: { share: number }) {
   return (
@@ -17,23 +96,54 @@ function ShareBar({ share }: { share: number }) {
   )
 }
 
-export function AppColumnsHeader() {
+function DomainCell({ domains }: { domains?: string[] | null }) {
+  if (!domains || domains.length === 0) {
+    return <span className="text-[11px] text-smoke">—</span>
+  }
   return (
-    <div className="app-grid eyebrow border-b border-border px-4 py-2.5 text-muted-foreground">
+    <div
+      className="mono min-w-0 truncate text-[11px] leading-tight text-foreground"
+      title={domains.join(" · ")}
+    >
+      {domainSummary(domains)}
+    </div>
+  )
+}
+
+export function AppColumnsHeader() {
+  const { gridTemplateColumns } = useResizableTable()
+  return (
+    <div
+      className="app-grid eyebrow border-b border-border px-4 py-2.5 text-muted-foreground"
+      data-resizable-grid
+      style={{ gridTemplateColumns }}
+    >
       <span>#</span>
-      <span>Application</span>
-      <span className="app-col-topip">Top remote IP</span>
-      <span className="app-col-share">Share</span>
-      <span className="text-right">Download</span>
-      <span className="text-right">Upload</span>
-      <span className="text-right">Total</span>
+      <ResizableHeaderCell columnKey="app">Application</ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="topIp" className="app-col-topip">
+        Top remote IP
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="domain" className="app-col-domain">
+        Domain
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="share" className="app-col-share">
+        Share
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="download">Download</ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="upload">Upload</ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="total">Total</ResizableHeaderCell>
     </div>
   )
 }
 
 export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
+  const { gridTemplateColumns } = useResizableTable()
   return (
-    <div className="app-grid border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-hover">
+    <div
+      className="app-grid border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-hover"
+      data-resizable-grid
+      style={{ gridTemplateColumns }}
+    >
       <span className="mono text-[11px] leading-none text-muted-foreground">
         {String(rank).padStart(2, "0")}
       </span>
@@ -59,9 +169,6 @@ export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
                 }
               >
                 · {app.topIp}
-                {app.topIpDomains?.length
-                  ? ` · ${domainSummary(app.topIpDomains)}`
-                  : ""}
               </span>
             ) : null}
           </div>
@@ -78,20 +185,17 @@ export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
             </div>
             <div
               className="mono mt-1 truncate text-[10px] leading-none text-muted-foreground"
-              title={
-                app.topIpDomains?.length
-                  ? `${app.topIpDomains.join(" · ")} · ${formatBytes(app.topIpBytes)}`
-                  : formatBytes(app.topIpBytes)
-              }
+              title={formatBytes(app.topIpBytes)}
             >
-              {app.topIpDomains?.length
-                ? domainSummary(app.topIpDomains)
-                : formatBytes(app.topIpBytes)}
+              {formatBytes(app.topIpBytes)}
             </div>
           </>
         ) : (
           <span className="text-[11px] text-smoke">Not attributed</span>
         )}
+      </div>
+      <div className="app-col-domain min-w-0">
+        <DomainCell domains={app.topIpDomains} />
       </div>
       <div className="app-col-share min-w-0">
         <ShareBar share={app.share} />
@@ -110,41 +214,50 @@ export function AppRow({ app, rank }: { app: AppRowView; rank: number }) {
 }
 
 export function RemoteColumnsHeader() {
+  const { gridTemplateColumns } = useResizableTable()
   return (
-    <div className="remote-grid eyebrow border-b border-border px-4 py-2.5 text-muted-foreground">
+    <div
+      className="remote-grid eyebrow border-b border-border px-4 py-2.5 text-muted-foreground"
+      data-resizable-grid
+      style={{ gridTemplateColumns }}
+    >
       <span>#</span>
-      <span>Remote IP / domain</span>
-      <span className="remote-col-ports">Ports / protocol</span>
-      <span className="remote-col-io text-right">Down / up</span>
-      <span className="remote-col-share">Share</span>
-      <span className="text-right">Total</span>
+      <ResizableHeaderCell columnKey="ip">Remote IP</ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="domain" className="remote-col-domain">
+        Domain
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="ports" className="remote-col-ports">
+        Ports / protocol
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="io" className="remote-col-io">
+        Down / up
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="share" className="remote-col-share">
+        Share
+      </ResizableHeaderCell>
+      <ResizableHeaderCell columnKey="total">Total</ResizableHeaderCell>
     </div>
   )
 }
 
 export function RemoteRow({ remote, rank }: { remote: RemoteRowView; rank: number }) {
+  const { gridTemplateColumns } = useResizableTable()
   const extraApps = remote.apps.length > 1 ? ` +${remote.apps.length - 1}` : ""
   return (
-    <div className="remote-grid border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-hover">
+    <div
+      className="remote-grid border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-hover"
+      data-resizable-grid
+      style={{ gridTemplateColumns }}
+    >
       <span className="mono text-[11px] leading-none text-muted-foreground">
         {String(rank).padStart(2, "0")}
       </span>
       <div className="min-w-0">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span
-            className="mono shrink-0 text-[13px] font-medium leading-tight text-foreground"
-            title={remote.ip}
-          >
-            {remote.ip}
-          </span>
-          {remote.domains?.length ? (
-            <span
-              className="mono min-w-0 truncate text-[10.5px] leading-none text-muted-foreground"
-              title={remote.domains.join(" · ")}
-            >
-              {domainSummary(remote.domains)}
-            </span>
-          ) : null}
+        <div
+          className="mono truncate text-[13px] font-medium leading-tight text-foreground"
+          title={remote.ip}
+        >
+          {remote.ip}
         </div>
         <div
           className="mt-1.5 truncate text-[11px] leading-none text-muted-foreground"
@@ -152,6 +265,9 @@ export function RemoteRow({ remote, rank }: { remote: RemoteRowView; rank: numbe
         >
           {remote.topApp ? `${remote.topApp}${extraApps}` : "Unattributed app"}
         </div>
+      </div>
+      <div className="remote-col-domain min-w-0">
+        <DomainCell domains={remote.domains} />
       </div>
       <div className="remote-col-ports flex min-w-0 flex-wrap gap-1">
         {remote.ports.length === 0 ? (
@@ -209,20 +325,28 @@ export function AppMiniRow({ app, rank }: { app: AppRowView; rank: number }) {
         <div className="mt-1.5">
           <ShareBar share={app.share} />
         </div>
-        <div className="mt-1.5 truncate text-[10.5px] leading-none text-muted-foreground">
+        <div className="mt-1.5 min-w-0 truncate text-[10.5px] leading-none text-muted-foreground">
           {app.topIp ? (
             <>
-              Top IP <span className="mono">{app.topIp}</span> ·{" "}
+              <span>
+                Top IP <span className="mono">{app.topIp}</span> ·{" "}
+                {formatBytes(app.topIpBytes)}
+              </span>
+              <span className="text-smoke"> · </span>
+              <span>Domain </span>
               {app.topIpDomains?.length ? (
-                <span className="mono" title={app.topIpDomains.join(" · ")}>
+                <span
+                  className="mono truncate text-foreground"
+                  title={app.topIpDomains.join(" · ")}
+                >
                   {domainSummary(app.topIpDomains)}
                 </span>
               ) : (
-                formatBytes(app.topIpBytes)
+                <span className="mono text-smoke">—</span>
               )}
             </>
           ) : (
-            app.path || "No endpoint attribution"
+            <span className="truncate">{app.path || "No endpoint attribution"}</span>
           )}
         </div>
       </div>
@@ -254,15 +378,20 @@ export function RemoteMiniRow({
             {formatBytes(remote.total)}
           </span>
         </div>
-        {remote.domains?.length ? (
-          <div
-            className="mono mt-1 truncate text-[10.5px] leading-none text-muted-foreground"
-            title={remote.domains.join(" · ")}
-          >
-            {domainSummary(remote.domains)}
-          </div>
-        ) : null}
-        <div className={remote.domains?.length ? "mt-2" : "mt-1.5"}>
+        <div
+          className="mt-1 truncate text-[10.5px] leading-none text-muted-foreground"
+          title={remote.domains?.length ? remote.domains.join(" · ") : undefined}
+        >
+          Domain{" "}
+          {remote.domains?.length ? (
+            <span className="mono text-foreground">
+              {domainSummary(remote.domains)}
+            </span>
+          ) : (
+            <span className="mono text-smoke">—</span>
+          )}
+        </div>
+        <div className="mt-2">
           <ShareBar share={remote.share} />
         </div>
         <div className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate text-[10.5px] leading-none text-muted-foreground">

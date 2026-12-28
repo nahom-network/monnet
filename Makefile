@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 BINARY ?= monnet
-VERSION ?= 0.4.0
+VERSION ?= 0.5.0
 WAILS_TAGS ?= webkit2_41
 LDFLAGS := -s -w \
 	-X github.com/nahom-network/monnet/internal/version.Version=$(VERSION) \

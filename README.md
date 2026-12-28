@@ -85,12 +85,16 @@ The full feature specification is in [docs/FEATURES.md](docs/FEATURES.md).
 - **Remote IP attribution**: a "Remote IPs" leaderboard for Today / This month
   with top IP, contributing apps, ports/protocols, bytes and share; top-IP cards
   on Overview and Monthly; top IP shown in every daily/monthly app row
-- **Domain names beside IPs**: domain names are learned from live traffic — on
-  Windows through the built-in DNS Client ETW provider (passive DNS
-  correlation), and on Linux through raw packet capture of DNS answers, TLS
-  ClientHello SNI and HTTP Host headers. Domains are cached locally, shown
-  beside each remote IP in tables, rankings and top-IP cards, included in search
-  and remote-IP CSV exports, and can be disabled in Settings
+- **Domain columns**: domain names are learned from live traffic — on Windows
+  through the built-in DNS Client ETW provider (passive DNS correlation), and on
+  Linux through raw packet capture of DNS answers, TLS ClientHello SNI and HTTP
+  Host headers. Domains are cached locally, shown in dedicated Domain columns in
+  the Remote IPs and daily/monthly application tables, in Overview/Monthly
+  ranking rows and top-IP cards, included in search and remote-IP CSV exports,
+  and can be disabled in Settings
+- **Resizable table columns**: drag any column edge in the application and
+  Remote IP tables to resize it; the row-number column stays fixed, widths are
+  saved locally, and double-clicking a handle resets that column
 - Cross-platform collectors for Windows, Linux and macOS with a visible fallback
 - Version-tag GitHub Actions release workflow that builds binaries for Windows,
   Linux and macOS and publishes them with checksums
@@ -151,8 +155,8 @@ chmod +x monnet-linux-amd64   # or: chmod +x monnet-macos-arm64
 |----------|-------------------|------------|--------------------|
 | Windows 10/11 | Real-time ETW session on `Microsoft-Windows-Kernel-Network` (TCP/UDP IPv4/IPv6 send/receive events resolved to PIDs) | Yes — address and port from each ETW event | System-wide interface counters as `System (unattributed)` |
 | Linux amd64 | eBPF k(ret)probes on TCP/UDP send/receive (`tcp_sendmsg`, `tcp_recvmsg`, `udp_sendmsg`, `udp_recvmsg`) with CO-RE socket reads, per-PID/per-endpoint counters | Yes — remote address and port read from the socket (connected sockets) | `/proc/net/dev` interface totals |
-| Linux other arches | Not available in v0.4.0 | Not available | Interface counters |
-| macOS | `/usr/bin/nettop` in delta CSV mode, parsed per process | Not available in v0.4.0 | Interface counters |
+| Linux other arches | Not available in v0.5.0 | Not available | Interface counters |
+| macOS | `/usr/bin/nettop` in delta CSV mode, parsed per process | Not available in v0.5.0 | Interface counters |
 
 Fallbacks are never silent: the header shows **Limited mode**, the overview
 explains why, and Settings shows the exact collector mode, permission hint and
@@ -160,9 +164,9 @@ error. During limited mode all non-loopback interface traffic is recorded under
 one synthetic app, `System (unattributed)`.
 
 **Domain attribution is capture-based, not reverse DNS.** On Windows, monnet
-subscribes to the built-in `Microsoft-Windows-DNS-Client` ETW provider (event
-3008, query completed) and correlates each queried name with its returned
-IPv4/IPv6 addresses (passive DNS correlation). On Linux, monnet opens an
+subscribes to the built-in `Microsoft-Windows-DNS-Client` ETW provider (events
+3008 and 3018, network and cached query completed) and correlates each queried
+name with its returned IPv4/IPv6 addresses (passive DNS correlation). On Linux, monnet opens an
 `AF_PACKET` raw socket and parses DNS answers plus the first client payload of
 TCP flows for TLS ClientHello SNI and HTTP `Host` headers. Domain capture can be
 disabled in Settings. More detail, schemas and failure handling:
@@ -175,16 +179,18 @@ disabled in Settings. More detail, schemas and failure handling:
   and top remote IPs.
 - **Daily report** — step through days with Previous / Today / Next; search by
   app or executable path; sort most-used first, least-used first, name, download
-  or upload; export CSV. Each row includes its top remote IP, the domain(s)
-  observed for that IP when available, and that IP's bytes.
+  or upload; export CSV. Each row includes its top remote IP, a dedicated Domain
+  column for the observed domain(s), and the top IP's bytes. Drag column edges
+  to resize columns (row number stays fixed; double-click resets a column).
 - **Monthly usage** — step through calendar months; see combined/download/upload
   totals, daily average, a day-by-day bar chart, cap progress, top remote IPs and
-  all applications ranked for that month; export CSV.
+  all applications ranked for that month with separate Domain columns; export
+  CSV.
 - **Remote IPs** — switch between Today and This month; find the IP address with
-  the most communication, its observed domains, top app, other contributing
-  apps, ports/protocols, bytes and share. Sort either direction, search by IP,
-  domain, app, port or protocol, and export CSV (the CSV includes a `domains`
-  column).
+  the most communication, its observed domains in a dedicated Domain column, top
+  app, other contributing apps, ports/protocols, bytes and share. Drag column
+  edges to resize columns, sort either direction, search by IP, domain, app, port
+  or protocol, and export CSV (the CSV includes a `domains` column).
 - **Settings** — close-to-tray, start minimized, launch at login, capture domain
   names toggle and capture status, appearance, monthly data cap, retention days,
   local database location, clear history, collector diagnostics and privacy
@@ -379,7 +385,7 @@ docs/                       feature spec, design system, architecture, screensho
 See [AGENTS.md](AGENTS.md) for a concise engineering guide and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed design.
 
-## Known limitations (v0.4.0)
+## Known limitations (v0.5.0)
 
 - On macOS, remote IPs are not attributed by nettop; ETW/eBPF are the complete
   endpoint collectors. macOS releases are raw unsigned binaries (not a notarized

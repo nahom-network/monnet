@@ -149,8 +149,10 @@ Key types:
   strings (semicolon/space-separated, tolerating `type: 5 name:` tokens).
 - Windows domain backend (`capture_windows.go`) — real-time ETW session
   `monnet-Domains`, provider `Microsoft-Windows-DNS-Client` level `0xff`,
-  MatchAnyKeyword `0x400000000000`, filters provider GUID
-  `{1C95126E-7EEA-49A9-A3FE-A378B03DDB4D}` + event 3008, checks QueryStatus==0,
+  MatchAnyKeyword `0` (events 3008/3018 have no keyword bits in the manifest;
+  a non-zero keyword filter suppresses them), filters provider GUID
+  `{1C95126E-7EEA-49A9-A3FE-A378B03DDB4D}` + events 3008 (network query
+  completed) and 3018 (cached query completed), checks QueryStatus/Status==0,
   emits QueryResults IPs for QueryName. No third-party driver. The Windows
   manifest (`build/windows/wails.exe.manifest`) requests `requireAdministrator`,
   so release builds trigger UAC and ETW has privileges.
@@ -272,13 +274,17 @@ Key types:
   90-slot timeline, 1.75px lines, hover crosshair/tooltip, empty-state text) and
   `MonthChart` (stacked daily bars with top-rounded paths, hover tooltip).
   Guard single/empty series; use `vector-effect: non-scaling-stroke`.
-- **Domain display:** remote IP rows show the IP followed inline by its newest
-  observed domain (`+N` for additional domains, full list in the title); app
-  rows show the same summary as the second line of the Top remote IP column
-  (fallback: bytes); compact top-IP cards fall back to bytes when no domain is
-  known. When absent, show no fake placeholder. Remote IP CSV export includes
-  the semicolon-separated `domains` column. Settings shows the Domain capture
+- **Domain display:** Remote IP leaderboard rows and daily/monthly app rows have
+  a dedicated Domain column (`+N` for additional domains, full list in the
+  title, `—` when none). Compact Overview/Monthly rows and top-IP stat cards
+  label Domain separately from IP/bytes. Remote IP CSV export includes the
+  semicolon-separated `domains` column. Settings shows the Domain capture
   status/error from `TickView.capture`.
+- **Resizable tables:** `components/ResizableTable.tsx` supplies the shared
+  column-width context and header drag handles. Every table column except `#`
+  is resizable; widths persist in `localStorage`, double-click resets a column,
+  and responsive breakpoints remove hidden columns from both DOM and grid
+  template.
 - **Design tokens:** CSS variables in `frontend/src/index.css` for light/dark:
   canvas `#fafafa` / `#111111`, cards `#ffffff` / `#1b1b1b`, hairline `#ebebeb` /
   `#2f2f2f`, foreground `#171717` / `#fafafa`, terminal green `#297a3a` /

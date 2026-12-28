@@ -6,6 +6,34 @@ All notable changes to monnet are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Fixed
+
+- **Windows domain capture actually receives DNS queries.** The DNS-Client ETW
+  provider was subscribed with MatchAnyKeyword `0x400000000000`, but events
+  3008/3018 declare no keyword bits in the provider manifest, so those events
+  were filtered out. The provider now uses MatchAnyKeyword `0` and consumes both
+  3008 (network query completed) and 3018 (cached query completed) with the
+  correct status field, so learned domains populate the UI.
+- **Domains are shown in their own columns.** The Remote IPs leaderboard and
+  daily/monthly application tables now have a dedicated Domain column instead of
+  combining domain with remote IP. Overview/Monthly ranking rows and top-IP stat
+  cards also label the domain separately, and show `—` when none is known.
+
+### Added
+
+- **Resizable table columns.** Drag the hairline handle on any column edge in
+  the daily/monthly application tables and the Remote IPs leaderboard to resize
+  that column; the `#` row-number column stays fixed. Widths persist locally per
+  table, double-clicking a handle resets the column, and responsive breakpoints
+  drop hidden columns from the grid template.
+
+### Changed
+
+- Updated documentation, design notes and feature contract for separate domain
+  columns and resizable tables.
+
 ## [0.4.2] - 2026-12-28
 
 ### Fixed
@@ -213,7 +241,10 @@ First public release.
 - Documentation: README, feature specification, architecture, AGENTS.md,
   CONTRIBUTING, Code of Conduct, Security policy, changelog, issue/PR templates.
 
-[Unreleased]: https://github.com/nahom-network/monnet/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/nahom-network/monnet/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/nahom-network/monnet/releases/tag/v0.5.0
+[0.4.2]: https://github.com/nahom-network/monnet/releases/tag/v0.4.2
+[0.4.1]: https://github.com/nahom-network/monnet/releases/tag/v0.4.1
 [0.4.0]: https://github.com/nahom-network/monnet/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nahom-network/monnet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nahom-network/monnet/releases/tag/v0.2.0

@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/select"
 import { EmptyState } from "@/components/EmptyState"
 import { PageError } from "@/components/PageError"
-import { AppColumnsHeader, AppRow } from "@/components/rows"
+import { ResizableTableProvider } from "@/components/ResizableTable"
+import { APP_COLUMNS, AppColumnsHeader, AppRow } from "@/components/rows"
 import { StatsSkeleton } from "@/components/Skeleton"
 import { StatCard } from "@/components/StatCard"
 import { useBackendData } from "@/hooks/useBackendData"
@@ -171,10 +172,33 @@ export function DailyPage({
               value={data.topIp || "—"}
               mono
               caption={
-                data.topIp
-                  ? domainSummary(data.topIpDomains) ||
-                    `${data.topIpApp || "Unknown app"} · ${formatBytes(data.topIpBytes)}`
-                  : "No endpoint attribution"
+                data.topIp ? (
+                  <div className="space-y-0.5">
+                    <div
+                      className="truncate"
+                      title={
+                        data.topIpDomains?.length
+                          ? data.topIpDomains.join(" · ")
+                          : undefined
+                      }
+                    >
+                      Domain{" "}
+                      {data.topIpDomains?.length ? (
+                        <span className="mono text-foreground">
+                          {domainSummary(data.topIpDomains)}
+                        </span>
+                      ) : (
+                        <span className="mono text-smoke">—</span>
+                      )}
+                    </div>
+                    <div className="truncate">
+                      {data.topIpApp || "Unknown app"} ·{" "}
+                      {formatBytes(data.topIpBytes)}
+                    </div>
+                  </div>
+                ) : (
+                  "No endpoint attribution"
+                )
               }
             />
           </div>
@@ -254,14 +278,14 @@ export function DailyPage({
                 )}
               </div>
             ) : (
-              <>
+              <ResizableTableProvider tableKey="app-usage" columns={APP_COLUMNS}>
                 <div className="border-t border-border">
                   <AppColumnsHeader />
                 </div>
                 {data.apps.map((app, index) => (
                   <AppRow key={app.appKey} app={app} rank={index + 1} />
                 ))}
-              </>
+              </ResizableTableProvider>
             )}
           </Card>
         </>

@@ -31,7 +31,13 @@ import { CapCard } from "@/components/CapCard"
 import { EmptyState } from "@/components/EmptyState"
 import { MonthChart } from "@/components/charts"
 import { PageError } from "@/components/PageError"
-import { AppColumnsHeader, AppRow, RemoteMiniRow } from "@/components/rows"
+import { ResizableTableProvider } from "@/components/ResizableTable"
+import {
+  APP_COLUMNS,
+  AppColumnsHeader,
+  AppRow,
+  RemoteMiniRow,
+} from "@/components/rows"
 import { Skeleton, StatsSkeleton } from "@/components/Skeleton"
 import { StatCard } from "@/components/StatCard"
 import { useBackendData } from "@/hooks/useBackendData"
@@ -340,14 +346,14 @@ export function MonthlyPage({
                 )}
               </div>
             ) : (
-              <>
+              <ResizableTableProvider tableKey="app-usage" columns={APP_COLUMNS}>
                 <div className="border-t border-border">
                   <AppColumnsHeader />
                 </div>
                 {data.apps.map((app, index) => (
                   <AppRow key={app.appKey} app={app} rank={index + 1} />
                 ))}
-              </>
+              </ResizableTableProvider>
             )}
           </Card>
         </>

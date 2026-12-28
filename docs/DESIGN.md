@@ -149,17 +149,23 @@ opacity) plus a subtly darker border. Hover states shift surfaces to the
   separated rows.
 - Application rows: mono rank (`01`), 32px monogram tile + app name + muted mono
   path, top remote IP with bytes (column hidden below 1240px and folded into the
-  path line), share bar + percent, download, upload, total. Total is 12px mono
-  medium foreground; other figures are 11px mono muted.
-- Remote rows: rank, mono IP followed inline by its most recent observed domain
-  (`+N` when multiple domains map to the IP, with the full list in the title
-  attribute); the line below shows the top app (`+N` when shared); port/protocol
-  tags (first two + `+N`), download/upload stack, share bar, total. Compact
-  remote cards show the primary domain (+N) on its own muted mono line under the
-  IP. Application rows show the same domain summary as the second line of the
-  Top remote IP column (falling back to the top-IP byte total), and the
-  narrow-layout inline top-IP hint includes it after the IP.
-- Hover shifts the row to the hover surface without moving layout.
+  path line), a dedicated Domain column (`+N` when multiple domains map to the
+  top IP, full list in the title), share bar + percent, download, upload, total.
+  Total is 12px mono medium foreground; other figures are 11px mono muted.
+- Remote rows: rank, mono IP with top app (`+N` when shared) below it, a
+  dedicated Domain column, port/protocol tags (first two + `+N`),
+  download/upload stack, share bar, total. Domain columns show `—` when no
+  domain has been observed for the IP.
+- Column resizing: every column header except `#` has a hairline drag handle on
+  its right edge (highlighted on hover, 1px foreground while dragging).
+  Dragging changes the relative column width while the table still fills the
+  card; widths persist per table in `localStorage`. Double-click resets a column
+  to its default. Narrow breakpoints remove hidden columns from the grid
+  template as well as the DOM.
+- Compact Overview/Monthly rows label `Domain` on its own line under the IP or
+  beside `Top IP`, and top-IP stat cards show a separate `Domain` caption line
+  (with `—` when absent) above app · bytes. Hover shifts the row to the hover
+  surface without moving layout.
 - Search inputs are 204–220px wide with a leading search icon. Sort selects use
   the shadcn Select primitive; CSV export uses an outline button with a download
   icon.

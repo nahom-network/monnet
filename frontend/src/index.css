@@ -213,17 +213,17 @@
   );
 }
 
-/* Row grids adapt to the native window width without horizontal scrolling. */
+/* Row grids adapt to the native window width without horizontal scrolling.
+   Column tracks are supplied by ResizableTableProvider and every column except
+   the fixed row-number track is draggable from its header edge. */
 .app-grid {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) 10.5rem 8.5rem 5.25rem 5.25rem 6rem;
   column-gap: 1rem;
   align-items: center;
 }
 
 .remote-grid {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1.2fr) minmax(0, 1fr) 8rem 6.5rem 6rem;
   column-gap: 1rem;
   align-items: center;
 }
@@ -233,17 +233,11 @@
 }
 
 @media (max-width: 1240px) {
-  .app-grid {
-    grid-template-columns: 2rem minmax(0, 1fr) 8.5rem 5.25rem 5.25rem 6rem;
-  }
   .app-col-topip {
     display: none;
   }
   .app-topip-inline {
     display: inline;
-  }
-  .remote-grid {
-    grid-template-columns: 2rem minmax(0, 1.2fr) minmax(0, 1fr) 6.5rem 6rem;
   }
   .remote-col-io {
     display: none;
@@ -251,14 +245,8 @@
 }
 
 @media (max-width: 1100px) {
-  .app-grid {
-    grid-template-columns: 2rem minmax(0, 1fr) 4.75rem 4.75rem 5.5rem;
-  }
   .app-col-share {
     display: none;
-  }
-  .remote-grid {
-    grid-template-columns: 2rem minmax(0, 1fr) 6.5rem 6rem;
   }
   .remote-col-ports {
     display: none;

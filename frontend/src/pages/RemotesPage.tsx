@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/select"
 import { EmptyState } from "@/components/EmptyState"
 import { PageError } from "@/components/PageError"
+import { ResizableTableProvider } from "@/components/ResizableTable"
 import { Segmented } from "@/components/Segmented"
-import { RemoteColumnsHeader, RemoteRow } from "@/components/rows"
+import { REMOTE_COLUMNS, RemoteColumnsHeader, RemoteRow } from "@/components/rows"
 import { Skeleton, StatsSkeleton } from "@/components/Skeleton"
 import { StatCard } from "@/components/StatCard"
 import { useBackendData } from "@/hooks/useBackendData"
@@ -103,12 +104,33 @@ export function RemotesPage({
               value={data.topIp || "—"}
               mono
               caption={
-                data.topIp
-                  ? `${data.topIpApp || "Unknown app"} · ${
-                      domainSummary(data.topIpDomains) ||
-                      formatBytes(data.topIpBytes)
-                    }`
-                  : "No endpoint attribution"
+                data.topIp ? (
+                  <div className="space-y-0.5">
+                    <div
+                      className="truncate"
+                      title={
+                        data.topIpDomains?.length
+                          ? data.topIpDomains.join(" · ")
+                          : undefined
+                      }
+                    >
+                      Domain{" "}
+                      {data.topIpDomains?.length ? (
+                        <span className="mono text-foreground">
+                          {domainSummary(data.topIpDomains)}
+                        </span>
+                      ) : (
+                        <span className="mono text-smoke">—</span>
+                      )}
+                    </div>
+                    <div className="truncate">
+                      {data.topIpApp || "Unknown app"} ·{" "}
+                      {formatBytes(data.topIpBytes)}
+                    </div>
+                  </div>
+                ) : (
+                  "No endpoint attribution"
+                )
               }
             />
             <StatCard
@@ -200,14 +222,14 @@ export function RemotesPage({
                 )}
               </div>
             ) : (
-              <>
+              <ResizableTableProvider tableKey="remote-ips" columns={REMOTE_COLUMNS}>
                 <div className="border-t border-border">
                   <RemoteColumnsHeader />
                 </div>
                 {data.remotes.map((remote, index) => (
                   <RemoteRow key={remote.ip} remote={remote} rank={index + 1} />
                 ))}
-              </>
+              </ResizableTableProvider>
             )}
           </Card>
         </>
