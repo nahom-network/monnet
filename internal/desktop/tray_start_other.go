@@ -1,10 +1,13 @@
-//go:build !darwin
+//go:build !windows && !darwin
 
 package desktop
 
-// dispatchTrayStart starts energye/systray without blocking Wails. Linux uses
-// DBus and Windows uses a native message loop; neither needs the process main
-// thread for setup.
-func dispatchTrayStart(start func()) {
+import "github.com/energye/systray"
+
+// startTrayBackend runs systray via the external-loop API used on Linux; the
+// tray setup starts without blocking Wails.
+func startTrayBackend(onReady func()) func() {
+	start, end := systray.RunWithExternalLoop(onReady, func() {})
 	go start()
+	return end
 }

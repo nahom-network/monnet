@@ -60,7 +60,6 @@ type App struct {
 
 	trayMu    sync.Mutex
 	trayReady bool
-	trayStart func()
 	trayEnd   func()
 	trayOpen  *systray.MenuItem
 	trayToday *systray.MenuItem
@@ -291,12 +290,10 @@ func (a *App) applyNativeTheme() {
 // ----- Tray -----
 
 func (a *App) startTray() {
-	start, end := systray.RunWithExternalLoop(a.onTrayReady, func() {})
+	end := startTrayBackend(a.onTrayReady)
 	a.trayMu.Lock()
-	a.trayStart = start
 	a.trayEnd = end
 	a.trayMu.Unlock()
-	dispatchTrayStart(start)
 }
 
 func (a *App) onTrayReady() {
