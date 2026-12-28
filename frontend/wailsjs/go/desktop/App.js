@@ -62,6 +62,10 @@ export function SetPaused(arg1) {
   return window['go']['desktop']['App']['SetPaused'](arg1);
 }
 
+export function SetResolveDomains(arg1) {
+  return window['go']['desktop']['App']['SetResolveDomains'](arg1);
+}
+
 export function SetStartMinimized(arg1) {
   return window['go']['desktop']['App']['SetStartMinimized'](arg1);
 }

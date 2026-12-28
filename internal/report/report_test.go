@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nahom-network/netpulse/internal/store"
+	"github.com/nahom-network/monnet/internal/store"
 )
 
 func TestSortAndFilterApps(t *testing.T) {
@@ -74,6 +74,14 @@ func TestAggregateRemoteIPs(t *testing.T) {
 	if filtered := FilterRemoteIPs(got, "8443"); len(filtered) != 1 {
 		t.Fatalf("filter by port: %+v", filtered)
 	}
+	for i := range got {
+		if got[i].IP == "142.250.72.14" {
+			got[i].Hostname = "lga25s71-in-f14.1e100.net"
+		}
+	}
+	if filtered := FilterRemoteIPs(got, "1e100"); len(filtered) != 1 || filtered[0].IP != "142.250.72.14" {
+		t.Fatalf("filter by hostname: %+v", filtered)
+	}
 }
 
 func TestTopEndpointByApp(t *testing.T) {
@@ -107,7 +115,7 @@ func TestWriteCSVs(t *testing.T) {
 	}
 
 	buf.Reset()
-	rows := []RemoteIP{{IP: "1.2.3.4", TopApp: "Chrome", Apps: []string{"Chrome", "Slack"}, Ports: []string{"443/TCP"}, RxBytes: 10, TxBytes: 5}}
+	rows := []RemoteIP{{IP: "1.2.3.4", Hostname: "host.example.test", TopApp: "Chrome", Apps: []string{"Chrome", "Slack"}, Ports: []string{"443/TCP"}, RxBytes: 10, TxBytes: 5}}
 	if err := WriteRemoteIPsCSV(&buf, "2026-12", rows); err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +123,11 @@ func TestWriteCSVs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recs) != 2 || recs[1][1] != "1.2.3.4" || recs[1][3] != "Chrome; Slack" || recs[1][7] != "15" {
+	if len(recs) != 2 || recs[1][1] != "1.2.3.4" || recs[1][2] != "host.example.test" || recs[1][4] != "Chrome; Slack" || recs[1][8] != "15" {
 		t.Fatalf("unexpected remote csv: %v", recs)
+	}
+	if recs[0][2] != "hostname" {
+		t.Fatalf("expected hostname column in header: %v", recs[0])
 	}
 }
 

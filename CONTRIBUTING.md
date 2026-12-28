@@ -42,13 +42,13 @@ Prerequisites:
 Clone and run:
 
 ```bash
-git clone https://github.com/nahom-network/netpulse.git
-cd netpulse
+git clone https://github.com/nahom-network/monnet.git
+cd monnet
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
 wails dev -tags webkit2_41          # live-reloading desktop app (Linux tag)
 # or:
-make run                            # builds frontend, runs with --data-dir /tmp/netpulse-dev
+make run                            # builds frontend, runs with --data-dir /tmp/monnet-dev
 ```
 
 `go run` / direct Go builds need `frontend/dist` to exist first, which is why
@@ -122,16 +122,23 @@ When changing UI or platform code, run the app with a test data directory
 (`wails dev -tags webkit2_41` or a built binary) and check the areas you touched:
 
 - [ ] Overview shows live cards, hovering the 90-second chart shows the crosshair
-      and tooltip, cap card, top apps and top IPs.
-- [ ] Daily report: Previous/Today/Next, search, sort dropdown, top IP per app,
-      export (native save dialog writes CSV), empty states.
+      and tooltip, cap card, top apps and top IPs; cached reverse-DNS hostnames
+      appear beside IPs where a PTR record exists.
+- [ ] Daily report: Previous/Today/Next, search, sort dropdown, top IP (and
+      hostname) per app, export (native save dialog writes CSV), empty states.
 - [ ] Monthly usage: previous/this month, chart hover tooltip, cap card, top
-      IPs, apps, export, empty states.
-- [ ] Remote IPs: Today/This month pill toggle, search, sort, export.
+      IPs (with hostnames), apps, export, empty states.
+- [ ] Remote IPs: Today/This month pill toggle, search by IP/domain/app/port,
+      hostname shown beside IPs, sort, export CSV includes the `hostname`
+      column.
 - [ ] Settings: switches persist after restart; appearance Light/Dark/System
-      updates the UI and native window; cap and retention validation feedback;
-      launch-at-login registers/unregisters; clear-history AlertDialog requires
-      confirmation and clears rows.
+      updates the UI and native window; Resolve domain names toggles hostnames
+      off/on (off hides them immediately and skips lookups); cap and retention
+      validation feedback; launch-at-login registers/unregisters; clear-history
+      AlertDialog requires confirmation and clears usage rows (hostname cache
+      may remain).
+- [ ] Upgrading from a v0.2.0 `netpulse` data directory copies the old DB and
+      config into the new `monnet` directory without overwriting existing files.
 - [ ] Pause/Resume from header and tray; closing hides to tray when enabled and
       quits when disabled (including on restart with persisted preference).
 - [ ] Collector status/limited-mode messaging matches your environment.
@@ -191,14 +198,14 @@ When changing UI or platform code, run the app with a test data directory
 
 Open an issue using the bug report template and include:
 
-- monnet version (`netpulse --version`) and OS/architecture/desktop
+- monnet version (`monnet --version`) and OS/architecture/desktop
   environment
 - Install method (release asset or source)
 - Collector mode shown in Settings (and whether you ran elevated)
 - Steps to reproduce, expected vs actual behavior
 - Logs if available (`--data-dir` location and relevant stderr)
 
-Do not attach your real `netpulse.db` unless you are comfortable sharing your
+Do not attach your real `monnet.db` unless you are comfortable sharing your
 app usage and remote IP history. A synthetic reproduction with
 `--data-dir /tmp/...` is better.
 

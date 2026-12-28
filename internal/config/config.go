@@ -29,6 +29,7 @@ type Config struct {
 	MonthlyCapGB   float64 `json:"monthly_cap_gb"`
 	RetentionDays  int     `json:"retention_days"`
 	Theme          string  `json:"theme"`
+	ResolveDomains bool    `json:"resolve_domains"`
 }
 
 // Default returns sensible defaults for a first launch.
@@ -40,6 +41,7 @@ func Default() Config {
 		MonthlyCapGB:   0,
 		RetentionDays:  DefaultRetentionDays,
 		Theme:          ThemeLight,
+		ResolveDomains: true,
 	}
 }
 

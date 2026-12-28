@@ -13,7 +13,7 @@ import (
 
 	"github.com/0xrawsec/golang-etw/etw"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 // windowsCollector consumes Microsoft-Windows-Kernel-Network ETW events. Each

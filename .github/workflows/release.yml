@@ -20,13 +20,13 @@ jobs:
         include:
           - name: linux-amd64
             os: ubuntu-latest
-            asset: netpulse-linux-amd64
+            asset: monnet-linux-amd64
           - name: windows-amd64
             os: windows-latest
-            asset: netpulse-windows-amd64.exe
+            asset: monnet-windows-amd64.exe
           - name: macos-arm64
             os: macos-latest
-            asset: netpulse-macos-arm64
+            asset: monnet-macos-arm64
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -73,13 +73,13 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           COMMIT="${GITHUB_SHA::7}"
           DATE="$(date -u +%Y-%m-%d)"
-          LDFLAGS="-X github.com/nahom-network/netpulse/internal/version.Version=${VERSION} -X github.com/nahom-network/netpulse/internal/version.Commit=${COMMIT} -X github.com/nahom-network/netpulse/internal/version.Date=${DATE}"
+          LDFLAGS="-X github.com/nahom-network/monnet/internal/version.Version=${VERSION} -X github.com/nahom-network/monnet/internal/version.Commit=${COMMIT} -X github.com/nahom-network/monnet/internal/version.Date=${DATE}"
           mkdir -p dist
 
           if [ "$RUNNER_OS" = "Windows" ]; then
             export PATH="$(cygpath -u "$(go env GOPATH)")/bin:$PATH"
             CGO_ENABLED=0 wails build -s -skipbindings -ldflags "${LDFLAGS}"
-            cp build/bin/netpulse.exe "dist/${ASSET}"
+            cp build/bin/monnet.exe "dist/${ASSET}"
           elif [ "$RUNNER_OS" = "macOS" ]; then
             CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
               CGO_CFLAGS="-mmacosx-version-min=10.13" \
@@ -102,7 +102,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: netpulse-${{ matrix.name }}
+          name: monnet-${{ matrix.name }}
           path: dist/${{ matrix.asset }}
           if-no-files-found: error
 
@@ -114,7 +114,7 @@ jobs:
       - name: Download all binaries
         uses: actions/download-artifact@v8
         with:
-          pattern: netpulse-*
+          pattern: monnet-*
           path: release
           merge-multiple: true
 
@@ -122,7 +122,7 @@ jobs:
         run: |
           cd release
           ls -la
-          sha256sum netpulse-* > SHA256SUMS
+          sha256sum monnet-* > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish release
@@ -132,7 +132,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            release/netpulse-windows-amd64.exe
-            release/netpulse-linux-amd64
-            release/netpulse-macos-arm64
+            release/monnet-windows-amd64.exe
+            release/monnet-linux-amd64
+            release/monnet-macos-arm64
             release/SHA256SUMS

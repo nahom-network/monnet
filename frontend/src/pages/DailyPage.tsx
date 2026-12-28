@@ -171,7 +171,8 @@ export function DailyPage({
               mono
               caption={
                 data.topIp
-                  ? `${data.topIpApp || "Unknown app"} · ${formatBytes(data.topIpBytes)}`
+                  ? data.topIpHostname ||
+                    `${data.topIpApp || "Unknown app"} · ${formatBytes(data.topIpBytes)}`
                   : "No endpoint attribution"
               }
             />

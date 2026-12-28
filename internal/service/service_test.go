@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nahom-network/netpulse/internal/collector"
-	"github.com/nahom-network/netpulse/internal/model"
-	"github.com/nahom-network/netpulse/internal/store"
+	"github.com/nahom-network/monnet/internal/collector"
+	"github.com/nahom-network/monnet/internal/model"
+	"github.com/nahom-network/monnet/internal/store"
 )
 
 type fakeCollector struct {

@@ -5,13 +5,15 @@ repository. Read it before making changes.
 
 ## What this project is
 
-**Visible app title and wordmark:** `monnet` (window title is exactly `monnet`,
-sidebar wordmark is lowercase `monnet`). The repository slug, Go module
-(`github.com/nahom-network/netpulse`), binary/asset names, data directory and
-database/config filenames intentionally remain `netpulse` so release URLs and
-history paths do not break. When changing user-facing branding, update UI
-strings, docs and screenshots, but do not rename the module or release assets
-without a deliberate migration.
+**Naming:** everything user-facing is `monnet`: window title and wordmark,
+repository slug, Go module (`github.com/nahom-network/monnet`), binary and
+release assets, data directory (`.../monnet`), SQLite database (`monnet.db`) and
+lock file (`monnet.lock`). Releases up to v0.2.0 used the legacy `netpulse`
+slug. `main.go` (`migrateLegacyData`) copies an existing `netpulse` data
+directory/DB into the `monnet` layout on first launch, and
+`NETPULSE_DATA_DIR` remains a supported legacy env alias. Do not reintroduce
+`netpulse` in new user-facing names; keep migration code clearly marked as
+legacy.
 
 monnet is a cross-platform desktop network activity monitor with a **Go
 backend** and a **React + Vite frontend** rendered in a native **Wails v2**
@@ -30,7 +32,10 @@ is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The visual rules are
 - **Never commit secrets, tokens, real user data or generated local databases.**
 - **Keep the app local-only.** Do not add telemetry, analytics, auto-updaters
   that phone home, remote fonts/scripts/CDNs, or network calls from the app
-  itself without an explicit product decision and docs/privacy update.
+  itself without an explicit product decision and docs/privacy update. The one
+  approved network feature is optional reverse-DNS (PTR) resolution for observed
+  remote IPs through the system resolver (`internal/hostnames`), controlled by
+  `resolve_domains` and cached locally.
 - **Do not silently degrade.** If a collector cannot start, use the fallback
   and surface the limited mode in `Collector.Status()` and the UI.
 - **Cross-platform is required.** Any change under `internal/collector`,
@@ -59,14 +64,14 @@ pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build       # tsc + Vite -> frontend/dist
 pnpm --dir frontend dev         # Vite in browser (no RPC)
 wails dev -tags webkit2_41      # live-reloading desktop app
-wails build -tags webkit2_41    # build/bin/netpulse
+wails build -tags webkit2_41    # build/bin/monnet
 wails generate module           # regenerate frontend/wailsjs bindings
-make build                      # frontend + Linux binary -> bin/netpulse
-make run                        # frontend + run with /tmp/netpulse-dev
+make build                      # frontend + Linux binary -> bin/monnet
+make run                        # frontend + run with /tmp/monnet-dev
 go test ./...                   # all unit tests
 go test -race ./internal/collector ./internal/config ./internal/format \
   ./internal/model ./internal/report ./internal/service ./internal/store \
-  ./internal/desktop
+  ./internal/desktop ./internal/hostnames
 go vet ./...
 ./scripts/gen-ebpf.sh           # regenerate eBPF bindings (needs clang/bpftool)
 ```
@@ -100,8 +105,9 @@ service
    ├─ aggregates in memory by (local day, app) and (local day, app, IP, port, proto)
    ├─ 1s tick: live rates + 90-point history → Flush() → checkAlerts()
    └─ writes batches via store.AddUsage() (one SQLite transaction)
-store (pure-Go modernc SQLite, WAL)
+store (pure-Go modernc SQLite, WAL; usage tables + remote_hosts DNS cache)
 report (pure functions: sorting/filtering, remote-IP aggregation, CSV)
+internal/hostnames (reverse-DNS resolver, TTL cache, bounded concurrency)
 ```
 
 Key types:
@@ -118,7 +124,14 @@ Key types:
   fatal failure; `Status()` reports current mode, detail, limitation and error.
 - `desktop.App` — owns Wails lifecycle, config mutations, tray, notifications and
   RPC methods. DTOs in `view.go` use camelCase JSON tags; frontend types mirror
-  them in `frontend/src/lib/api.ts`.
+  them in `frontend/src/lib/api.ts`. It also owns a `hostnames.Resolver`, which
+  attaches cached PTR hostnames to remote rows/top-IP fields when
+  `config.ResolveDomains` is enabled.
+- `hostnames.Resolver` — resolves PTR names for distinct remote IPs seen in the
+  last 60 days via `net.DefaultResolver.LookupAddr`, with a 2s timeout, 4
+  concurrent lookups, 7-day success TTL, 1-hour failure TTL and a non-blocking
+  `Wake()`. Results are persisted in `remote_hosts`; `ClearAll` intentionally
+  keeps this cache.
 
 ## Platform collector notes
 
@@ -201,6 +214,14 @@ Key types:
   expected validation failures rather than panicking. Keep JSON tags camelCase.
   Regenerate `frontend/wailsjs` and commit; `wails generate module` compiles
   with the `bindings` tag and needs `frontend/dist` to exist.
+- **Reverse-DNS hostnames:** `resolve_domains` defaults to true (and missing
+  fields in legacy configs stay true). `GetOverview`/`GetDaily`/`GetMonthly`/
+  `GetRemotes` attach hostnames via `aggregateRemoteIPs`/`topEndpointByApp`;
+  `SetResolveDomains` persists the toggle, flips the resolver and hides cached
+  names immediately when off. `ExportRemotesCSV` writes `hostname` after
+  `remote_ip`. `report.FilterRemoteIPs` matches hostnames too. Do not block RPC
+  handlers on DNS: resolution happens in the background `hostnames.Run` loop,
+  woken every 5 ticks, and RPC only reads the in-memory cache.
 - **Events:** `monnet:tick` every second carries `{live, status, paused}`;
   `monnet:alert` carries cap alert text/bytes. Event-only payload types are not
   generated by Wails; declare them manually in `frontend/src/lib/api.ts`
@@ -222,6 +243,11 @@ Key types:
   90-slot timeline, 1.75px lines, hover crosshair/tooltip, empty-state text) and
   `MonthChart` (stacked daily bars with top-rounded paths, hover tooltip).
   Guard single/empty series; use `vector-effect: non-scaling-stroke`.
+- **Hostname display:** remote IP rows show the IP followed by its muted mono
+  hostname inline (with the top app below); app rows show the hostname as the
+  second line of the Top remote IP column (fallback: bytes); compact top-IP
+  cards fall back to bytes when no PTR name exists. When absent, show no fake
+  placeholder. Remote IP CSV export includes the hostname column.
 - **Design tokens:** CSS variables in `frontend/src/index.css` for light/dark:
   canvas `#fafafa` / `#111111`, cards `#ffffff` / `#1b1b1b`, hairline `#ebebeb` /
   `#2f2f2f`, foreground `#171717` / `#fafafa`, terminal green `#297a3a` /
@@ -260,7 +286,12 @@ Key types:
   column order covered by `internal/report` tests. Export functions sort all
   rows for the period by the selected order (search filter is a view filter).
 - Config is normalized in `config.Config.Normalize`; writes are atomic
-  (`config.Save`). Keep defaults backward compatible.
+  (`config.Save`). Keep defaults backward compatible: `resolve_domains` defaults
+  true, and loading a config that predates the field keeps true.
+- Hostname cache rows (`remote_hosts(ip PK, hostname, resolved_at)`) store empty
+  hostnames for failed/empty PTR responses. Resolver freshness is success
+  7 days / failure 1 hour; age is computed from `resolved_at`. A missing/failed
+  PTR lookup must leave UI hostnames blank, never invent a domain.
 
 ## Testing expectations
 
@@ -281,6 +312,11 @@ Key types:
   `dbus-run-session`; `xdotool key alt+F4` sends a real window-manager close
   (xdotool `windowclose` destroys the X window without firing WM_DELETE and is
   not a valid close-to-tray test).
+- Hostname tests in `internal/hostnames/resolver_test.go` inject `lookup` and
+  `now`; cover TTL retries, failed lookups, disabled mode, old-IP cutoff and
+  cache preload. `store_test.go` covers `SaveHostname`/`HostnameCache`/
+  `RemoteIPsSince`. `main_test.go` covers legacy data migration and env/flag
+  precedence.
 - When changing eBPF C, run `./scripts/gen-ebpf.sh`; `TestEmbeddedTrafficObject`
   asserts maps/programs and the 32-byte flow key size.
 
@@ -299,9 +335,9 @@ Key types:
    git push origin vX.Y.Z
    ```
 5. `.github/workflows/release.yml` runs on `v*` tags. It builds:
-   - `netpulse-windows-amd64.exe` (Windows runner, Wails/Pure Go)
-   - `netpulse-linux-amd64` (Ubuntu runner, WebKit2GTK 4.1 + `webkit2_41`)
-   - `netpulse-macos-arm64` (macOS runner, cgo, raw `-nopackage` binary)
+   - `monnet-windows-amd64.exe` (Windows runner, Wails/Pure Go)
+   - `monnet-linux-amd64` (Ubuntu runner, WebKit2GTK 4.1 + `webkit2_41`)
+   - `monnet-macos-arm64` (macOS runner, cgo, raw `-nopackage` binary)
    and publishes them with `SHA256SUMS` and generated release notes using
    `GITHUB_TOKEN` (`contents: write`).
 6. Watch the workflow (`gh run list`, `gh run watch`) and verify the release
@@ -312,9 +348,9 @@ Key types:
 Version is injected with:
 
 ```
--X github.com/nahom-network/netpulse/internal/version.Version=<no-v semver>
--X github.com/nahom-network/netpulse/internal/version.Commit=<short sha>
--X github.com/nahom-network/netpulse/internal/version.Date=<YYYY-MM-DD>
+-X github.com/nahom-network/monnet/internal/version.Version=<no-v semver>
+-X github.com/nahom-network/monnet/internal/version.Commit=<short sha>
+-X github.com/nahom-network/monnet/internal/version.Date=<YYYY-MM-DD>
 ```
 
 ## Current limitations to keep in mind
@@ -328,6 +364,10 @@ Version is injected with:
 - No signatures on release binaries; verify with `SHA256SUMS`.
 - Linux tray requires a StatusNotifier/AppIndicator host; without it, closing
   to tray can leave no tray icon, so users can disable close-to-tray in Settings.
+- Reverse-DNS hostnames only exist when an IP has a PTR record and the OS
+  resolver can reach DNS; CDN PTR names may not match the website's brand. The
+  feature can be disabled in Settings, which skips all lookups and hides cached
+  names.
 - Wails `wails generate module` compiles the app with the `bindings` tag; it
   requires `frontend/dist` to exist (run `pnpm --dir frontend build` first if
   the directory is missing).

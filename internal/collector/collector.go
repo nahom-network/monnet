@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 // EmitFunc receives a batch of traffic deltas from a collector. Collectors call

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 func TestParseNettopCSVSkipsFirstSampleAndEmitsDeltas(t *testing.T) {

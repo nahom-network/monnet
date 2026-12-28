@@ -8,7 +8,7 @@ import (
 
 func TestDefaultAndNormalize(t *testing.T) {
 	cfg := Default()
-	if !cfg.CloseToTray || cfg.RetentionDays != DefaultRetentionDays || cfg.Theme != ThemeLight {
+	if !cfg.CloseToTray || !cfg.ResolveDomains || cfg.RetentionDays != DefaultRetentionDays || cfg.Theme != ThemeLight {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	cfg.RetentionDays = 0
@@ -35,7 +35,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if got != Default() {
 		t.Fatalf("missing file defaults mismatch: %+v", got)
 	}
-	want := Config{CloseToTray: false, StartMinimized: true, LaunchAtLogin: true, MonthlyCapGB: 12, RetentionDays: 30, Theme: ThemeDark}
+	want := Config{CloseToTray: false, StartMinimized: true, LaunchAtLogin: true, MonthlyCapGB: 12, RetentionDays: 30, Theme: ThemeDark, ResolveDomains: true}
 	if err := Save(path, want); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -62,5 +62,23 @@ func TestLoadInvalidJSON(t *testing.T) {
 	}
 	if _, err := Load(path); err == nil {
 		t.Fatal("expected parse error")
+	}
+}
+
+func TestLegacyConfigWithoutResolveDomainsDefaultsOn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	legacy := `{"close_to_tray":true,"start_minimized":false,"launch_at_login":false,"monthly_cap_gb":160,"retention_days":365,"theme":"dark"}`
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.ResolveDomains {
+		t.Fatal("legacy config without resolve_domains should keep the default (enabled)")
+	}
+	if cfg.Theme != ThemeDark || cfg.MonthlyCapGB != 160 {
+		t.Fatalf("legacy fields not preserved: %+v", cfg)
 	}
 }

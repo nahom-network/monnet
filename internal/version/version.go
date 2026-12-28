@@ -3,8 +3,8 @@ package version
 
 // Version is overridden at build time with:
 //
-//	-ldflags "-X github.com/nahom-network/netpulse/internal/version.Version=1.2.3"
-var Version = "0.2.0"
+//	-ldflags "-X github.com/nahom-network/monnet/internal/version.Version=1.2.3"
+var Version = "0.3.0"
 
 // Commit and Date are also populated by release builds.
 var (

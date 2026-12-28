@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// NetPulse Linux traffic accounting program.
+// monnet Linux traffic accounting program.
 //
 // Entry kretprobes capture the remote endpoint from the socket and stash it in
 // pending_flow keyed by pid_tgid. Return kretprobes add the returned byte count
@@ -16,8 +16,8 @@
 #include <bpf/bpf_tracing.h>
 #include <bpf/bpf_core_read.h>
 
-#define NETPULSE_AF_INET 2
-#define NETPULSE_AF_INET6 10
+#define MONNET_AF_INET 2
+#define MONNET_AF_INET6 10
 #define MAX_PENDING 8192
 #define MAX_FLOWS 32768
 
@@ -67,12 +67,12 @@ static __always_inline int capture_flow(struct pt_regs *ctx)
 	struct flow_info info = {};
 	__u16 family = BPF_CORE_READ(sk, __sk_common.skc_family);
 
-	if (family == NETPULSE_AF_INET) {
-		info.family = NETPULSE_AF_INET;
+	if (family == MONNET_AF_INET) {
+		info.family = MONNET_AF_INET;
 		info.addr[0] = BPF_CORE_READ(sk, __sk_common.skc_daddr);
 		info.port = BPF_CORE_READ(sk, __sk_common.skc_dport);
-	} else if (family == NETPULSE_AF_INET6) {
-		info.family = NETPULSE_AF_INET6;
+	} else if (family == MONNET_AF_INET6) {
+		info.family = MONNET_AF_INET6;
 		BPF_CORE_READ_INTO(&info.addr, sk, __sk_common.skc_v6_daddr);
 		info.port = BPF_CORE_READ(sk, __sk_common.skc_dport);
 	}

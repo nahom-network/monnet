@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 // parseNettopCSV parses the CSV stream produced by

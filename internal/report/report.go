@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nahom-network/netpulse/internal/store"
+	"github.com/nahom-network/monnet/internal/store"
 )
 
 // SortOrder controls how application rows are ordered.
@@ -80,6 +80,7 @@ func FilterApps(apps []store.AppUsage, query string) []store.AppUsage {
 // protocols for a selected period.
 type RemoteIP struct {
 	IP       string
+	Hostname string
 	RxBytes  int64
 	TxBytes  int64
 	TopApp   string
@@ -179,6 +180,7 @@ func FilterRemoteIPs(rows []RemoteIP, query string) []RemoteIP {
 	out := make([]RemoteIP, 0, len(rows))
 	for _, r := range rows {
 		if strings.Contains(strings.ToLower(r.IP), q) ||
+			strings.Contains(strings.ToLower(r.Hostname), q) ||
 			strings.Contains(strings.ToLower(r.TopApp), q) ||
 			strings.Contains(strings.ToLower(strings.Join(r.Apps, " ")), q) ||
 			strings.Contains(strings.ToLower(strings.Join(r.Ports, " ")), q) {
@@ -246,12 +248,12 @@ func WriteAppsCSV(w io.Writer, period string, apps []store.AppUsage) error {
 // WriteRemoteIPsCSV writes aggregated remote-IP rows as CSV.
 func WriteRemoteIPsCSV(w io.Writer, period string, rows []RemoteIP) error {
 	cw := csv.NewWriter(w)
-	if err := cw.Write([]string{"period", "remote_ip", "top_app", "contributing_apps", "ports", "download_bytes", "upload_bytes", "total_bytes"}); err != nil {
+	if err := cw.Write([]string{"period", "remote_ip", "hostname", "top_app", "contributing_apps", "ports", "download_bytes", "upload_bytes", "total_bytes"}); err != nil {
 		return err
 	}
 	for _, r := range rows {
 		if err := cw.Write([]string{
-			period, r.IP, r.TopApp,
+			period, r.IP, r.Hostname, r.TopApp,
 			strings.Join(r.Apps, "; "),
 			strings.Join(r.Ports, "; "),
 			strconv.FormatInt(r.RxBytes, 10),

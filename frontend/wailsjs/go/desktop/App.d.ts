@@ -32,6 +32,8 @@ export function SetLaunchAtLogin(arg1:boolean):Promise<desktop.ConfigView>;
 
 export function SetPaused(arg1:boolean):Promise<desktop.TickView>;
 
+export function SetResolveDomains(arg1:boolean):Promise<desktop.ConfigView>;
+
 export function SetStartMinimized(arg1:boolean):Promise<desktop.ConfigView>;
 
 export function SetTheme(arg1:string):Promise<desktop.ConfigView>;

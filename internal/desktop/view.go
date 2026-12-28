@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nahom-network/netpulse/internal/report"
-	"github.com/nahom-network/netpulse/internal/store"
+	"github.com/nahom-network/monnet/internal/report"
+	"github.com/nahom-network/monnet/internal/store"
 )
 
 // ----- Data transfer objects returned to the React frontend -----
@@ -49,6 +49,7 @@ type ConfigView struct {
 	MonthlyCapGB   float64 `json:"monthlyCapGb"`
 	RetentionDays  int     `json:"retentionDays"`
 	Theme          string  `json:"theme"`
+	ResolveDomains bool    `json:"resolveDomains"`
 }
 
 type SortOrderView struct {
@@ -72,26 +73,28 @@ type Bootstrap struct {
 }
 
 type AppRowView struct {
-	AppKey     string  `json:"appKey"`
-	App        string  `json:"app"`
-	Path       string  `json:"path"`
-	RxBytes    int64   `json:"rxBytes"`
-	TxBytes    int64   `json:"txBytes"`
-	Total      int64   `json:"total"`
-	Share      float64 `json:"share"`
-	TopIP      string  `json:"topIp"`
-	TopIPBytes int64   `json:"topIpBytes"`
+	AppKey        string  `json:"appKey"`
+	App           string  `json:"app"`
+	Path          string  `json:"path"`
+	RxBytes       int64   `json:"rxBytes"`
+	TxBytes       int64   `json:"txBytes"`
+	Total         int64   `json:"total"`
+	Share         float64 `json:"share"`
+	TopIP         string  `json:"topIp"`
+	TopIPHostname string  `json:"topIpHostname"`
+	TopIPBytes    int64   `json:"topIpBytes"`
 }
 
 type RemoteRowView struct {
-	IP      string   `json:"ip"`
-	RxBytes int64    `json:"rxBytes"`
-	TxBytes int64    `json:"txBytes"`
-	Total   int64    `json:"total"`
-	Share   float64  `json:"share"`
-	TopApp  string   `json:"topApp"`
-	Apps    []string `json:"apps"`
-	Ports   []string `json:"ports"`
+	IP       string   `json:"ip"`
+	Hostname string   `json:"hostname"`
+	RxBytes  int64    `json:"rxBytes"`
+	TxBytes  int64    `json:"txBytes"`
+	Total    int64    `json:"total"`
+	Share    float64  `json:"share"`
+	TopApp   string   `json:"topApp"`
+	Apps     []string `json:"apps"`
+	Ports    []string `json:"ports"`
 }
 
 type CapView struct {
@@ -129,6 +132,7 @@ type DailyData struct {
 	AppCount      int          `json:"appCount"`
 	FilteredCount int          `json:"filteredCount"`
 	TopIP         string       `json:"topIp"`
+	TopIPHostname string       `json:"topIpHostname"`
 	TopIPApp      string       `json:"topIpApp"`
 	TopIPBytes    int64        `json:"topIpBytes"`
 }
@@ -168,6 +172,7 @@ type RemotesData struct {
 	Attributed      int64           `json:"attributed"`
 	AttributedShare float64         `json:"attributedShare"`
 	TopIP           string          `json:"topIp"`
+	TopIPHostname   string          `json:"topIpHostname"`
 	TopIPApp        string          `json:"topIpApp"`
 	TopIPBytes      int64           `json:"topIpBytes"`
 	UniqueCount     int             `json:"uniqueCount"`
@@ -227,6 +232,7 @@ func (a *App) configViewLocked() ConfigView {
 		MonthlyCapGB:   c.MonthlyCapGB,
 		RetentionDays:  c.RetentionDays,
 		Theme:          c.Theme,
+		ResolveDomains: c.ResolveDomains,
 	}
 }
 
@@ -319,6 +325,7 @@ func appRowViews(apps []store.AppUsage, periodTotal int64, topByApp map[string]r
 		}
 		if top, ok := topByApp[app.AppKey]; ok {
 			row.TopIP = top.IP
+			row.TopIPHostname = top.Hostname
 			row.TopIPBytes = top.Total()
 		}
 		out = append(out, row)
@@ -341,14 +348,15 @@ func remoteRowViews(rows []report.RemoteIP, periodTotal int64, limit int) []Remo
 			ports = []string{}
 		}
 		out = append(out, RemoteRowView{
-			IP:      r.IP,
-			RxBytes: r.RxBytes,
-			TxBytes: r.TxBytes,
-			Total:   r.Total(),
-			Share:   report.Share(r.Total(), periodTotal),
-			TopApp:  r.TopApp,
-			Apps:    apps,
-			Ports:   ports,
+			IP:       r.IP,
+			Hostname: r.Hostname,
+			RxBytes:  r.RxBytes,
+			TxBytes:  r.TxBytes,
+			Total:    r.Total(),
+			Share:    report.Share(r.Total(), periodTotal),
+			TopApp:   r.TopApp,
+			Apps:     apps,
+			Ports:    ports,
 		})
 	}
 	return out

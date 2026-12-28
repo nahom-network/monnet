@@ -1,4 +1,4 @@
-module github.com/nahom-network/netpulse
+module github.com/nahom-network/monnet
 
 go 1.27.5
 

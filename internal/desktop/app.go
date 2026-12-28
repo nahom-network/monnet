@@ -20,12 +20,13 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/nahom-network/netpulse/internal/assets"
-	"github.com/nahom-network/netpulse/internal/config"
-	"github.com/nahom-network/netpulse/internal/format"
-	"github.com/nahom-network/netpulse/internal/report"
-	"github.com/nahom-network/netpulse/internal/service"
-	"github.com/nahom-network/netpulse/internal/store"
+	"github.com/nahom-network/monnet/internal/assets"
+	"github.com/nahom-network/monnet/internal/config"
+	"github.com/nahom-network/monnet/internal/format"
+	"github.com/nahom-network/monnet/internal/hostnames"
+	"github.com/nahom-network/monnet/internal/report"
+	"github.com/nahom-network/monnet/internal/service"
+	"github.com/nahom-network/monnet/internal/store"
 )
 
 // Options configures the desktop application. The main package owns the
@@ -55,6 +56,7 @@ type App struct {
 	runCancel   context.CancelFunc
 	serviceDone chan struct{}
 	endTrayOnce sync.Once
+	resolver    *hostnames.Resolver
 
 	trayMu    sync.Mutex
 	trayReady bool
@@ -70,12 +72,18 @@ type App struct {
 // New builds an App; call Run to start the desktop event loop.
 func New(opts Options) *App {
 	runCtx, runCancel := context.WithCancel(context.Background())
+	var resolver *hostnames.Resolver
+	if opts.Store != nil {
+		resolver = hostnames.New(opts.Store)
+		resolver.SetEnabled(opts.Config.ResolveDomains)
+	}
 	return &App{
 		opts:        opts,
 		cfg:         opts.Config,
 		runCtx:      runCtx,
 		runCancel:   runCancel,
 		serviceDone: make(chan struct{}),
+		resolver:    resolver,
 	}
 }
 
@@ -190,6 +198,10 @@ func (a *App) startServiceAndTicker() {
 		}
 	}()
 
+	if a.resolver != nil {
+		go a.resolver.Run(a.runCtx)
+	}
+
 	go func() {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
@@ -209,6 +221,9 @@ func (a *App) startServiceAndTicker() {
 				a.emit("monnet:tick", a.tickView())
 				if count == 1 || count%5 == 0 {
 					a.refreshTray()
+					if a.resolver != nil {
+						a.resolver.Wake()
+					}
 				}
 			}
 		}

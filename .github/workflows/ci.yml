@@ -60,7 +60,7 @@ jobs:
         run: |
           go test -race ./internal/collector ./internal/config ./internal/format \
             ./internal/model ./internal/report ./internal/service ./internal/store \
-            ./internal/desktop
+            ./internal/desktop ./internal/hostnames
 
       - name: Vet
         run: go vet ./...
@@ -68,14 +68,14 @@ jobs:
       - name: Build Linux binary
         run: |
           CGO_ENABLED=1 go build -trimpath -tags "desktop,production,webkit2_41" \
-            -o /tmp/netpulse .
+            -o /tmp/monnet .
 
       - name: Cross-compile Windows binary and core platform packages
         run: |
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
             -tags "desktop,production" \
             -ldflags "-H=windowsgui -s -w" \
-            -o /tmp/netpulse.exe .
+            -o /tmp/monnet.exe .
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
           GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store

@@ -1,11 +1,11 @@
 SHELL := /bin/bash
-BINARY ?= netpulse
-VERSION ?= 0.2.0
+BINARY ?= monnet
+VERSION ?= 0.3.0
 WAILS_TAGS ?= webkit2_41
 LDFLAGS := -s -w \
-	-X github.com/nahom-network/netpulse/internal/version.Version=$(VERSION) \
-	-X github.com/nahom-network/netpulse/internal/version.Commit=local \
-	-X github.com/nahom-network/netpulse/internal/version.Date=$(shell date -u +%Y-%m-%d)
+	-X github.com/nahom-network/monnet/internal/version.Version=$(VERSION) \
+	-X github.com/nahom-network/monnet/internal/version.Commit=local \
+	-X github.com/nahom-network/monnet/internal/version.Date=$(shell date -u +%Y-%m-%d)
 
 .PHONY: frontend build wails-build run dev bindings test race vet fmt eBPF clean
 
@@ -21,7 +21,7 @@ wails-build: frontend
 	wails build -s -skipbindings -tags "$(WAILS_TAGS)" -ldflags "$(LDFLAGS)"
 
 run: frontend
-	CGO_ENABLED=1 go run -tags "desktop,production,$(WAILS_TAGS)" . --data-dir /tmp/netpulse-dev
+	CGO_ENABLED=1 go run -tags "desktop,production,$(WAILS_TAGS)" . --data-dir /tmp/monnet-dev
 
 dev:
 	wails dev -tags "$(WAILS_TAGS)"
@@ -35,7 +35,7 @@ test:
 race:
 	go test -race ./internal/collector ./internal/config ./internal/format \
 		./internal/model ./internal/report ./internal/service ./internal/store \
-		./internal/desktop
+		./internal/desktop ./internal/hostnames
 
 vet:
 	go vet ./...

@@ -2,7 +2,7 @@
 
 This document is the product contract for monnet. The **requested** features came
 from the initial brief; the **professional additions** were proposed before
-implementation and are part of v0.2.0 rather than future promises.
+implementation and are part of v0.3.0 rather than future promises.
 
 ## Requested
 
@@ -14,7 +14,7 @@ implementation and are part of v0.2.0 rather than future promises.
 | R4 | Per-application combined usage | Resolve traffic to the owning process/application. Each row shows download, upload and their combined total. |
 | R5 | Daily report | Pick a day (with previous/next/today navigation). Apps are ranked from most data used to least, with totals, share, and application count. |
 | R6 | Monthly filter | Browse usage by calendar month, including totals, daily averages, a per-day chart and a monthly per-application ranking. |
-| R7 | Remote IP attribution | Show which remote IP address received/sent the most data, overall and per selected period, with contributing apps and ports. The daily app report also shows each app's top remote IP. |
+| R7 | Remote IP attribution | Show which remote IP address received/sent the most data, overall and per selected period, with contributing apps, ports and the reverse-DNS hostname/domain beside each IP where one exists. The daily app report also shows each app's top remote IP and hostname. |
 | R8 | Cross-platform | Windows is the primary target; Linux and macOS are supported with platform collectors and graceful fallbacks. |
 | R9 | Release automation | GitHub Actions builds binaries for Windows, Linux and macOS on every version tag (`v*`) and attaches them (plus checksums) to a GitHub Release. |
 
@@ -37,6 +37,7 @@ implementation and are part of v0.2.0 rather than future promises.
 | P13 | Privacy by design | No packet payload inspection, no telemetry, no network access of its own. All data stays in the local data directory. |
 | P14 | Data reset with confirmation | Clear all stored history from Settings behind an explicit confirmation dialog. |
 | P15 | Open-source project hygiene | README, AGENTS.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, CI, tests, license and architecture notes. |
+| P16 | Reverse-DNS hostnames | Resolve PTR hostnames for observed remote IPs through the system resolver, show them beside IPs in rows, top-IP cards and search, cache them locally in SQLite (7-day success / 1-hour failure TTL), include a `hostname` column in remote-IP CSV exports, and expose an on/off switch in Settings. |
 
 ## Platform collection matrix
 
@@ -45,9 +46,9 @@ implementation and are part of v0.2.0 rather than future promises.
 | Windows 10/11 | ETW real-time session on `Microsoft-Windows-Kernel-Network` (TCP/UDP IPv4/IPv6 send/receive events, resolved to PIDs) | Yes — addresses/ports from ETW events | System-wide interface counters (`System (unattributed)`) |
 | Linux (amd64) | eBPF kprobes on TCP/UDP send/receive using CO-RE socket reads, per-PID counters (requires root or `CAP_BPF` + `CAP_PERFMON`) | Yes — remote address/port from the socket, when tracing is permitted | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
 | Linux (other architectures) | Not available | Not available | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
-| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.2.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
+| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.3.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
 
-## Non-goals for v0.2.0
+## Non-goals for v0.3.0
 
 - Packet capture, payload inspection, URL/DNS history, firewall or blocking controls.
 - Router-wide or multi-device monitoring (monnet measures the computer it runs on).

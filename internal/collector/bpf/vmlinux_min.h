@@ -1,5 +1,5 @@
 /*
- * Minimal kernel type definitions for compiling NetPulse's eBPF program in
+ * Minimal kernel type definitions for compiling monnet's eBPF program in
  * environments without /sys/kernel/btf/vmlinux (for example containers).
  *
  * Field names and types match the kernel's BTF so CO-RE relocations work at

@@ -7,6 +7,7 @@ export namespace desktop {
 	    monthlyCapGb: number;
 	    retentionDays: number;
 	    theme: string;
+	    resolveDomains: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ConfigView(source);
@@ -20,6 +21,7 @@ export namespace desktop {
 	        this.monthlyCapGb = source["monthlyCapGb"];
 	        this.retentionDays = source["retentionDays"];
 	        this.theme = source["theme"];
+	        this.resolveDomains = source["resolveDomains"];
 	    }
 	}
 	export class ActionResult {
@@ -65,6 +67,7 @@ export namespace desktop {
 	    total: number;
 	    share: number;
 	    topIp: string;
+	    topIpHostname: string;
 	    topIpBytes: number;
 	
 	    static createFrom(source: any = {}) {
@@ -81,6 +84,7 @@ export namespace desktop {
 	        this.total = source["total"];
 	        this.share = source["share"];
 	        this.topIp = source["topIp"];
+	        this.topIpHostname = source["topIpHostname"];
 	        this.topIpBytes = source["topIpBytes"];
 	    }
 	}
@@ -281,6 +285,7 @@ export namespace desktop {
 	    appCount: number;
 	    filteredCount: number;
 	    topIp: string;
+	    topIpHostname: string;
 	    topIpApp: string;
 	    topIpBytes: number;
 	
@@ -299,6 +304,7 @@ export namespace desktop {
 	        this.appCount = source["appCount"];
 	        this.filteredCount = source["filteredCount"];
 	        this.topIp = source["topIp"];
+	        this.topIpHostname = source["topIpHostname"];
 	        this.topIpApp = source["topIpApp"];
 	        this.topIpBytes = source["topIpBytes"];
 	    }
@@ -362,6 +368,7 @@ export namespace desktop {
 	
 	export class RemoteRowView {
 	    ip: string;
+	    hostname: string;
 	    rxBytes: number;
 	    txBytes: number;
 	    total: number;
@@ -377,6 +384,7 @@ export namespace desktop {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ip = source["ip"];
+	        this.hostname = source["hostname"];
 	        this.rxBytes = source["rxBytes"];
 	        this.txBytes = source["txBytes"];
 	        this.total = source["total"];
@@ -510,6 +518,7 @@ export namespace desktop {
 	    attributed: number;
 	    attributedShare: number;
 	    topIp: string;
+	    topIpHostname: string;
 	    topIpApp: string;
 	    topIpBytes: number;
 	    uniqueCount: number;
@@ -530,6 +539,7 @@ export namespace desktop {
 	        this.attributed = source["attributed"];
 	        this.attributedShare = source["attributedShare"];
 	        this.topIp = source["topIp"];
+	        this.topIpHostname = source["topIpHostname"];
 	        this.topIpApp = source["topIpApp"];
 	        this.topIpBytes = source["topIpBytes"];
 	        this.uniqueCount = source["uniqueCount"];

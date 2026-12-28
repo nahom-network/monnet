@@ -104,7 +104,9 @@ export function RemotesPage({
               mono
               caption={
                 data.topIp
-                  ? `${data.topIpApp || "Unknown app"} · ${formatBytes(data.topIpBytes)}`
+                  ? `${data.topIpApp || "Unknown app"} · ${
+                      data.topIpHostname || formatBytes(data.topIpBytes)
+                    }`
                   : "No endpoint attribution"
               }
             />
@@ -139,7 +141,7 @@ export function RemotesPage({
                     onChange={(event) =>
                       setState((prev) => ({ ...prev, query: event.target.value }))
                     }
-                    placeholder="Search IP, app, port…"
+                    placeholder="Search IP, domain, app…"
                     aria-label="Search remote IPs"
                     className="pl-8"
                   />

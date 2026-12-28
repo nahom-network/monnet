@@ -80,6 +80,13 @@ type Summary struct {
 	TxBytes int64
 }
 
+// HostnameEntry is a cached reverse-DNS answer for a remote IP. An empty
+// Hostname records a failed or empty lookup so it is not retried immediately.
+type HostnameEntry struct {
+	Hostname   string
+	ResolvedAt time.Time
+}
+
 // Total returns combined download + upload bytes.
 func (s Summary) Total() int64 { return s.RxBytes + s.TxBytes }
 
@@ -113,6 +120,12 @@ CREATE TABLE IF NOT EXISTS usage_endpoint_daily (
 	tx_bytes     INTEGER NOT NULL DEFAULT 0,
 	updated_at   INTEGER NOT NULL DEFAULT (strftime('%s','now')),
 	PRIMARY KEY (day, app_key, remote_ip, remote_port, protocol)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS remote_hosts (
+	ip           TEXT    NOT NULL PRIMARY KEY,
+	hostname     TEXT    NOT NULL DEFAULT '',
+	resolved_at  INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 `
 
@@ -356,6 +369,63 @@ func scanEndpoints(rows *sql.Rows) ([]EndpointUsage, error) {
 		}
 		e.RemotePort = uint16(port)
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// SaveHostname upserts the cached PTR hostname (possibly empty for a failed
+// lookup) for ip at resolvedAt.
+func (s *Store) SaveHostname(ip, hostname string, resolvedAt time.Time) error {
+	if ip == "" {
+		return nil
+	}
+	_, err := s.db.Exec(`
+INSERT INTO remote_hosts (ip, hostname, resolved_at)
+VALUES (?, ?, ?)
+ON CONFLICT(ip) DO UPDATE SET
+	hostname = excluded.hostname,
+	resolved_at = excluded.resolved_at`, ip, hostname, resolvedAt.Unix())
+	return err
+}
+
+// HostnameCache returns all cached reverse-DNS entries keyed by IP.
+func (s *Store) HostnameCache() (map[string]HostnameEntry, error) {
+	rows, err := s.db.Query(`SELECT ip, hostname, resolved_at FROM remote_hosts`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]HostnameEntry)
+	for rows.Next() {
+		var ip, hostname string
+		var resolvedAt int64
+		if err := rows.Scan(&ip, &hostname, &resolvedAt); err != nil {
+			return nil, err
+		}
+		out[ip] = HostnameEntry{Hostname: hostname, ResolvedAt: time.Unix(resolvedAt, 0)}
+	}
+	return out, rows.Err()
+}
+
+// RemoteIPsSince returns distinct remote IPs seen on or after day (YYYY-MM-DD),
+// ordered deterministically.
+func (s *Store) RemoteIPsSince(day string) ([]string, error) {
+	rows, err := s.db.Query(`
+SELECT DISTINCT remote_ip
+FROM usage_endpoint_daily
+WHERE day >= ? AND remote_ip <> ''
+ORDER BY remote_ip`, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var ip string
+		if err := rows.Scan(&ip); err != nil {
+			return nil, err
+		}
+		out = append(out, ip)
 	}
 	return out, rows.Err()
 }

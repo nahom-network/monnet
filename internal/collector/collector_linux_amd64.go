@@ -15,7 +15,7 @@ import (
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/rlimit"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 // ebpfLinuxCollector traces TCP/UDP send and receive calls with kprobes and

@@ -340,6 +340,34 @@ export function SettingsPage({
             />
           </Row>
           <Row
+            label="Resolve domain names"
+            description="Look up PTR hostnames for remote IPs through your system DNS resolver and cache them locally for 7 days. Disable to hide hostnames and skip all reverse-DNS queries."
+            htmlFor="resolve-domains"
+          >
+            <Switch
+              id="resolve-domains"
+              checked={config.resolveDomains}
+              disabled={pending === "domains"}
+              onCheckedChange={(checked) =>
+                void applyToggle(
+                  "domains",
+                  () => backend.SetResolveDomains(checked),
+                  () =>
+                    toast.success(
+                      checked
+                        ? "Domain resolution enabled"
+                        : "Domain resolution disabled",
+                      {
+                        description: checked
+                          ? "Remote IPs will show hostnames from reverse DNS."
+                          : "Hostnames are hidden and no reverse-DNS queries will run.",
+                      },
+                    ),
+                )
+              }
+            />
+          </Row>
+          <Row
             label="Appearance"
             description="Follow the OS, or pin the paper light or obsidian dark theme."
           >
@@ -399,9 +427,12 @@ export function SettingsPage({
             <div className="eyebrow text-muted-foreground">Privacy</div>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
               monnet stores only byte counts, application names, executable
-              paths, remote IP addresses, ports, and protocols. It never
-              captures packet payloads, page URLs or DNS history, opens no
-              network connections of its own, and sends no telemetry.
+              paths, remote IP addresses, reverse-DNS hostnames, ports, and
+              protocols. It never captures packet payloads or page URLs and
+              sends no telemetry. When domain resolution is enabled, it looks
+              up PTR hostnames for observed remote IPs through your system DNS
+              resolver; this is the only network request the app makes and can
+              be turned off above.
             </p>
           </div>
         </Panel>
@@ -554,7 +585,7 @@ export function SettingsPage({
               <div className="flex items-center justify-between gap-4">
                 <span>Source</span>
                 <span className="mono truncate text-foreground">
-                  github.com/nahom-network/netpulse
+                  github.com/nahom-network/monnet
                 </span>
               </div>
             </div>

@@ -6,6 +6,47 @@ All notable changes to monnet are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- **Reverse-DNS hostnames beside remote IPs.** A new `internal/hostnames`
+  resolver looks up PTR hostnames through the system DNS resolver for distinct
+  remote IPs observed in the last 60 days (2s per-query timeout, 4 concurrent
+  lookups, 7-day success / 1-hour failure cache in the new `remote_hosts`
+  SQLite table) and wakes every five UI ticks so newly seen endpoints resolve
+  quickly without blocking RPC calls.
+- Hostnames now appear alongside IPs in the Remote IPs leaderboard (and are
+  searchable), in the Top remote IP column of daily/monthly application rows,
+  in Overview and Monthly top-remote lists, and in the Top remote IP stat card
+  captions (falling back to bytes when no PTR name exists).
+- Remote-IP CSV exports now include a `hostname` column after `remote_ip`.
+- New **Resolve domain names** switch in Settings (`resolve_domains`, default
+  enabled). Turning it off hides cached hostnames immediately and skips all
+  reverse-DNS lookups.
+- New RPC method `SetResolveDomains`; DTOs gain `hostname`, `topIpHostname` and
+  `resolveDomains` fields.
+- Tests for the resolver TTL/retry behavior, failed lookups, disabled mode,
+  history cutoff, cache preload, SQLite hostname cache, hostname-filtering and
+  hostname-enriched RPC views; `main_test.go` covers legacy data migration and
+  env/flag precedence.
+
+### Changed
+
+- **Complete `monnet` naming.** The GitHub repository and Go module are now
+  `github.com/nahom-network/monnet`; release assets are
+  `monnet-windows-amd64.exe`, `monnet-linux-amd64` and `monnet-macos-arm64`;
+  the binary/command is `monnet`; the default data directory is `monnet`, with
+  `monnet.db` and `monnet.lock`; CSV export filenames and Wails output names
+  follow the same name. Releases up to v0.2.0 used the legacy `netpulse` slug.
+- On first launch monnet copies an existing `netpulse` data directory
+  (`netpulse.db`, WAL/SHM files and `config.json`) into the new `monnet`
+  directory without overwriting existing files. `NETPULSE_DATA_DIR` remains a
+  legacy fallback after the new `MONNET_DATA_DIR`.
+- Documentation, privacy notes and the Settings privacy text explain that
+  reverse-DNS lookups are the only outbound network request and can be disabled.
+- CI race tests now include `internal/hostnames`.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed
@@ -98,12 +139,14 @@ First public release.
 - Single-instance guard, corrupt-config recovery, system/dark/light themes.
 - Paper/obsidian visual design with bundled Geist Sans/Mono typography.
 - Visible app title and wordmark are lowercase **monnet**; the repository,
-  Go module, binary assets and data filenames keep the `netpulse` slug.
+  Go module, binary assets and data filenames kept the legacy `netpulse` slug
+  until the v0.3.0 rename.
 - GitHub Actions CI and tag-driven release workflow publishing Windows amd64,
   Linux amd64 and macOS arm64 binaries with `SHA256SUMS`.
 - Documentation: README, feature specification, architecture, AGENTS.md,
   CONTRIBUTING, Code of Conduct, Security policy, changelog, issue/PR templates.
 
-[Unreleased]: https://github.com/nahom-network/netpulse/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/nahom-network/netpulse/releases/tag/v0.2.0
-[0.1.0]: https://github.com/nahom-network/netpulse/releases/tag/v0.1.0
+[Unreleased]: https://github.com/nahom-network/monnet/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/nahom-network/monnet/releases/tag/v0.3.0
+[0.2.0]: https://github.com/nahom-network/monnet/releases/tag/v0.2.0
+[0.1.0]: https://github.com/nahom-network/monnet/releases/tag/v0.1.0

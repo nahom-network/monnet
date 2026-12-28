@@ -3,6 +3,7 @@ package store
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func openTestStore(t *testing.T) *Store {
@@ -135,5 +136,58 @@ func TestEndpointsPruneAndClear(t *testing.T) {
 	}
 	if eps, _ := st.EndpointsForDay("2026-12-02"); len(eps) != 0 {
 		t.Fatalf("clear did not remove endpoints: %+v", eps)
+	}
+}
+
+func TestHostnameCacheAndRemoteIPs(t *testing.T) {
+	st := openTestStore(t)
+	err := st.AddUsage(nil, []EndpointAccum{
+		{Day: "2026-12-01", AppKey: "chrome", App: "Chrome", RemoteIP: "142.250.72.14", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
+		{Day: "2026-12-02", AppKey: "chrome", App: "Chrome", RemoteIP: "142.250.72.14", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
+		{Day: "2026-12-02", AppKey: "chrome", App: "Chrome", RemoteIP: "1.1.1.1", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
+		{Day: "2026-11-01", AppKey: "chrome", App: "Chrome", RemoteIP: "9.9.9.9", RemotePort: 443, Protocol: "TCP", RxBytes: 10},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ips, err := st.RemoteIPsSince("2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ips) != 2 || ips[0] != "1.1.1.1" || ips[1] != "142.250.72.14" {
+		t.Fatalf("RemoteIPsSince = %v", ips)
+	}
+
+	resolvedAt := time.Unix(1_800_000_000, 0).UTC()
+	if err := st.SaveHostname("142.250.72.14", "lga25s71-in-f14.1e100.net", resolvedAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveHostname("1.1.1.1", "", resolvedAt); err != nil {
+		t.Fatal(err)
+	}
+	// Upsert replaces the previous answer.
+	if err := st.SaveHostname("1.1.1.1", "one.one.one.one", resolvedAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	cache, err := st.HostnameCache()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cache) != 2 {
+		t.Fatalf("cache entries = %d, want 2", len(cache))
+	}
+	if cache["142.250.72.14"].Hostname != "lga25s71-in-f14.1e100.net" || !cache["142.250.72.14"].ResolvedAt.Equal(resolvedAt) {
+		t.Errorf("unexpected cache entry: %+v", cache["142.250.72.14"])
+	}
+	if cache["1.1.1.1"].Hostname != "one.one.one.one" || !cache["1.1.1.1"].ResolvedAt.Equal(resolvedAt.Add(time.Hour)) {
+		t.Errorf("unexpected upserted cache entry: %+v", cache["1.1.1.1"])
+	}
+	// Clearing usage history keeps the DNS cache.
+	if err := st.ClearAll(); err != nil {
+		t.Fatal(err)
+	}
+	cache, _ = st.HostnameCache()
+	if len(cache) != 2 {
+		t.Errorf("ClearAll should keep hostname cache, got %d entries", len(cache))
 	}
 }

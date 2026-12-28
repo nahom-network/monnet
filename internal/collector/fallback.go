@@ -8,7 +8,7 @@ import (
 
 	gnet "github.com/shirou/gopsutil/v4/net"
 
-	"github.com/nahom-network/netpulse/internal/model"
+	"github.com/nahom-network/monnet/internal/model"
 )
 
 // fallbackCollector reads system-wide interface counters when per-process

@@ -6,13 +6,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve monnet! Please do not attach a real `netpulse.db` unless you are comfortable sharing your app usage and remote IP history. For security issues, follow SECURITY.md instead.
+        Thanks for helping improve monnet! Please do not attach a real `monnet.db` unless you are comfortable sharing your app usage and remote IP history. For security issues, follow SECURITY.md instead.
   - type: input
     id: version
     attributes:
       label: monnet version
-      description: Output of `netpulse --version` or the release tag
-      placeholder: "0.2.0"
+      description: Output of `monnet --version` or the release tag
+      placeholder: "0.3.0"
     validations:
       required: true
   - type: dropdown
@@ -54,7 +54,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Start monnet with `--data-dir /tmp/netpulse-test`
+        1. Start monnet with `--data-dir /tmp/monnet-test`
         2. Download a file in ...
         3. Open Daily report...
     validations:

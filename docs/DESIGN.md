@@ -151,8 +151,13 @@ opacity) plus a subtly darker border. Hover states shift surfaces to the
   path, top remote IP with bytes (column hidden below 1240px and folded into the
   path line), share bar + percent, download, upload, total. Total is 12px mono
   medium foreground; other figures are 11px mono muted.
-- Remote rows: rank, mono IP + top app (`+N` when shared), port/protocol tags
-  (first two + `+N`), download/upload stack, share bar, total.
+- Remote rows: rank, mono IP followed inline by its muted mono reverse-DNS
+  hostname; the line below shows the top app (`+N` when shared); port/protocol
+  tags (first two + `+N`), download/upload stack, share bar, total. Compact
+  remote cards show the hostname on its own muted mono line under the IP.
+  Application rows show the hostname as the second line of the Top remote IP
+  column (falling back to the top-IP byte total), and the narrow-layout inline
+  top-IP hint includes it after the IP.
 - Hover shifts the row to the hover surface without moving layout.
 - Search inputs are 204–220px wide with a leading search icon. Sort selects use
   the shadcn Select primitive; CSV export uses an outline button with a download
@@ -194,6 +199,8 @@ opacity) plus a subtly darker border. Hover states shift surfaces to the
 - Toggle rows pair a label + muted description with a shadcn Switch on the right;
   the checked track uses `bg-primary` and the thumb inverts appropriately in dark
   mode.
+- General includes a "Resolve domain names" switch describing PTR lookups and
+  local caching; turning it off hides hostnames and skips lookups.
 - Appearance uses the same pill segmented control as the Remote IPs period
   toggle: Light / Dark / System.
 - Cap and retention rows use compact mono, right-aligned inputs with an outline

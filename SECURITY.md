@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.2.x   | Yes       |
-| < 0.2   | No        |
+| 0.3.x   | Yes       |
+| < 0.3   | No        |
 
 ## Reporting a vulnerability
 
@@ -30,6 +30,7 @@ you prefer otherwise.
 monnet is a local desktop app. Areas of particular interest:
 
 - Local privilege/permission mistakes in platform collectors
+- Abuse of reverse-DNS resolution (for example unsafe handling of PTR answers or unbounded lookup load)
 - Wails binding/IPC exposure, unexpected webview navigation, or unsafe handling of RPC inputs
 - Frontend dependency or embedded-asset supply-chain issues
 - SQLite injection, path traversal, or unsafe file handling in exports/imports
@@ -42,7 +43,7 @@ monnet is a local desktop app. Areas of particular interest:
 The following are generally out of scope:
 
 - Missing code signing / notarization on release binaries (known limitation in
-  v0.2.0; verify downloads using `SHA256SUMS`)
+  v0.3.0; verify downloads using `SHA256SUMS`)
 - The need for Administrator/root/CAP_BPF to obtain full per-app attribution
 - Attack scenarios that already require local code execution as the same user
   or administrator
@@ -56,11 +57,17 @@ monnet intentionally collects only:
 - application display name and executable path
 - download/upload byte counts per local day
 - optional remote IP address, remote port and transport protocol per app/day
-- preferences (tray, startup, theme, cap and retention)
+- optional reverse-DNS PTR hostname for observed remote IPs (cached locally)
+- preferences (tray, startup, theme, cap, retention and reverse-DNS toggle)
 
-It does not capture payloads, page URLs, DNS queries, or screenshots, and it
-does not make outbound network connections of its own. The database is stored
-locally in the user config directory.
+It does not capture payloads, page URLs, browsing history or screenshots and
+sends no telemetry. When **Resolve domain names** is enabled (the default),
+monnet performs reverse-DNS (PTR) lookups for observed remote IPs through the
+operating system's DNS resolver and caches answers in the local SQLite
+database; this is the only outbound network request the app makes. Disabling
+the setting skips all lookups and hides cached hostnames. The database is
+stored locally in the user config directory (`monnet`; legacy v0.2.0
+`netpulse` data is copied once on first launch).
 
 ## Release integrity
 
