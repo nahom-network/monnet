@@ -300,7 +300,7 @@ func (a *App) startTray() {
 }
 
 func (a *App) onTrayReady() {
-	systray.SetIcon(assets.IconPNG())
+	systray.SetIcon(trayIcon())
 	systray.SetTitle("monnet")
 	systray.SetTooltip("monnet — network activity monitor")
 	systray.SetOnClick(func(menu systray.IMenu) {
