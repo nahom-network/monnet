@@ -4,7 +4,7 @@ package version
 // Version is overridden at build time with:
 //
 //	-ldflags "-X github.com/nahom-network/monnet/internal/version.Version=1.2.3"
-var Version = "0.4.0"
+var Version = "0.4.1"
 
 // Commit and Date are also populated by release builds.
 var (

@@ -6,6 +6,15 @@ All notable changes to monnet are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
+### Fixed
+
+- **Windows tray icon.** The tray now loads an embedded ICO asset instead of
+  PNG data, which Windows cannot load as a tray icon. Previously, when monnet
+  started minimized or was closed to the tray, the icon could fail to appear
+  and the hidden window was hard to reopen.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
