@@ -20,67 +20,79 @@ jobs:
         include:
           - name: linux-amd64
             os: ubuntu-latest
-            goarch: amd64
             asset: netpulse-linux-amd64
           - name: windows-amd64
             os: windows-latest
-            goarch: amd64
             asset: netpulse-windows-amd64.exe
           - name: macos-arm64
             os: macos-latest
-            goarch: arm64
             asset: netpulse-macos-arm64
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Install Linux Fyne dependencies
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Linux WebView dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+          sudo apt-get install -y gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev
 
-      - name: Install Windows MinGW toolchain
+      - name: Install Wails CLI
         if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: true
-          install: mingw-w64-x86_64-gcc
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.5
+
+      - name: Install and build frontend
+        run: |
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir frontend build
 
       - name: Build release binary
         shell: bash
         env:
-          GOARCH: ${{ matrix.goarch }}
           ASSET: ${{ matrix.asset }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           COMMIT="${GITHUB_SHA::7}"
           DATE="$(date -u +%Y-%m-%d)"
-          LDFLAGS="-s -w -X github.com/nahom-network/netpulse/internal/version.Version=${VERSION} -X github.com/nahom-network/netpulse/internal/version.Commit=${COMMIT} -X github.com/nahom-network/netpulse/internal/version.Date=${DATE}"
+          LDFLAGS="-X github.com/nahom-network/netpulse/internal/version.Version=${VERSION} -X github.com/nahom-network/netpulse/internal/version.Commit=${COMMIT} -X github.com/nahom-network/netpulse/internal/version.Date=${DATE}"
           mkdir -p dist
 
           if [ "$RUNNER_OS" = "Windows" ]; then
-            export PATH="/c/msys64/mingw64/bin:$PATH"
-            gcc --version | head -1
-            CGO_ENABLED=1 GOOS=windows GOARCH=amd64 go build -trimpath \
-              -ldflags "-H=windowsgui ${LDFLAGS} -extldflags '-static'" \
-              -o "dist/${ASSET}" ./cmd/netpulse
+            export PATH="$(cygpath -u "$(go env GOPATH)")/bin:$PATH"
+            CGO_ENABLED=0 wails build -s -skipbindings -ldflags "${LDFLAGS}"
+            cp build/bin/netpulse.exe "dist/${ASSET}"
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath \
-              -ldflags "${LDFLAGS}" \
-              -o "dist/${ASSET}" ./cmd/netpulse
+            CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
+              CGO_CFLAGS="-mmacosx-version-min=10.13" \
+              CGO_CXXFLAGS="-mmacosx-version-min=10.13" \
+              CGO_LDFLAGS="-framework UniformTypeIdentifiers -mmacosx-version-min=10.13" \
+              go build -trimpath -tags "desktop,production" \
+              -ldflags "${LDFLAGS} -s -w" \
+              -o "dist/${ASSET}" .
           else
             CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath \
-              -ldflags "${LDFLAGS}" \
-              -o "dist/${ASSET}" ./cmd/netpulse
+              -tags "desktop,production,webkit2_41" \
+              -ldflags "${LDFLAGS} -s -w" \
+              -o "dist/${ASSET}" .
           fi
 
           chmod +x "dist/${ASSET}" || true
@@ -88,7 +100,7 @@ jobs:
           go version -m "dist/${ASSET}" | head -20
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: netpulse-${{ matrix.name }}
           path: dist/${{ matrix.asset }}
@@ -100,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: netpulse-*
           path: release
@@ -114,7 +126,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: monnet ${{ github.ref_name }}
           generate_release_notes: true

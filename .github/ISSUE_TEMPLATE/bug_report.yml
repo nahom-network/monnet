@@ -12,7 +12,7 @@ body:
     attributes:
       label: monnet version
       description: Output of `netpulse --version` or the release tag
-      placeholder: "0.1.0"
+      placeholder: "0.2.0"
     validations:
       required: true
   - type: dropdown

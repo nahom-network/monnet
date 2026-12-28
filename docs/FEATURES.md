@@ -2,13 +2,13 @@
 
 This document is the product contract for monnet. The **requested** features came
 from the initial brief; the **professional additions** were proposed before
-implementation and are part of v0.1.0 rather than future promises.
+implementation and are part of v0.2.0 rather than future promises.
 
 ## Requested
 
 | # | Feature | Behaviour |
 |---|---------|-----------|
-| R1 | Native Go desktop app | Fyne (`fyne.io/fyne/v2`) desktop GUI for Windows, Linux and macOS. |
+| R1 | Native desktop app | Go backend with Wails (`github.com/wailsapp/wails/v2`) and a React 19 + Vite + Tailwind CSS + shadcn/ui frontend for Windows, Linux and macOS. |
 | R2 | Background / tray operation | Closing the window hides it to the system tray. The collector keeps running. The tray menu can open the window, pause/resume monitoring and quit. |
 | R3 | Network input/output monitoring | Track received (download) and sent (upload) bytes continuously; show live rates and a rolling 90-second chart. |
 | R4 | Per-application combined usage | Resolve traffic to the owning process/application. Each row shows download, upload and their combined total. |
@@ -33,7 +33,7 @@ implementation and are part of v0.1.0 rather than future promises.
 | P9 | Pause / resume | Temporarily stop collection without quitting; the tray and header reflect the paused state. |
 | P10 | Collector status and fallback | A diagnostics card reports the active collector, privilege requirements and errors. If per-process tracing is unavailable, monnet falls back to system-wide interface counters labelled "System (unattributed)" instead of silently showing zero. |
 | P11 | Single-instance guard | Prevents two copies from double-counting bytes and racing on the database. |
-| P12 | Theme preference | **Paper (light, default)**, obsidian dark, or system theme, persisted in the local config. Uses bundled Geist Sans/Mono typography and the paper/obsidian design tokens (hairline borders, 6px cards, obsidian actions, terminal-green live accents, spectrum gradient accent). |
+| P12 | Theme preference | **Light (paper, default)**, obsidian **Dark**, or **System**, persisted in the local config and reflected in both the web UI and native window theme. Uses bundled Geist Sans/Mono variable typography and the monochrome Vercel-inspired tokens: hairline borders, 6px surfaces, obsidian actions, terminal-green functional accent, 2px spectrum strip. |
 | P13 | Privacy by design | No packet payload inspection, no telemetry, no network access of its own. All data stays in the local data directory. |
 | P14 | Data reset with confirmation | Clear all stored history from Settings behind an explicit confirmation dialog. |
 | P15 | Open-source project hygiene | README, AGENTS.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, CI, tests, license and architecture notes. |
@@ -45,9 +45,9 @@ implementation and are part of v0.1.0 rather than future promises.
 | Windows 10/11 | ETW real-time session on `Microsoft-Windows-Kernel-Network` (TCP/UDP IPv4/IPv6 send/receive events, resolved to PIDs) | Yes — addresses/ports from ETW events | System-wide interface counters (`System (unattributed)`) |
 | Linux (amd64) | eBPF kprobes on TCP/UDP send/receive using CO-RE socket reads, per-PID counters (requires root or `CAP_BPF` + `CAP_PERFMON`) | Yes — remote address/port from the socket, when tracing is permitted | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
 | Linux (other architectures) | Not available | Not available | `/proc/net/dev` via gopsutil (`System (unattributed)`) |
-| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.1.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
+| macOS | `nettop` per-process counters (polled each sample interval) | Not attributed on macOS in v0.2.0 (nettop's per-process summary does not include peers) | Interface counters via gopsutil (`System (unattributed)`) |
 
-## Non-goals for v0.1.0
+## Non-goals for v0.2.0
 
 - Packet capture, payload inspection, URL/DNS history, firewall or blocking controls.
 - Router-wide or multi-device monitoring (monnet measures the computer it runs on).

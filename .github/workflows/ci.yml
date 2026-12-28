@@ -14,18 +14,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Install Fyne build dependencies
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Linux WebView build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+          sudo apt-get install -y gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev
+
+      - name: Install frontend dependencies
+        run: pnpm --dir frontend install --frozen-lockfile
+
+      - name: Type-check and build frontend
+        run: pnpm --dir frontend build
+
+      - name: Verify committed frontend dist is in sync
+        run: |
+          if [ -n "$(git status --porcelain -- frontend/dist)" ]; then
+            echo "frontend/dist is stale. Run 'pnpm --dir frontend build' and commit the result."
+            git status --short -- frontend/dist
+            exit 1
+          fi
 
       - name: Run tests
         run: go test ./...
@@ -33,16 +59,23 @@ jobs:
       - name: Run race detector on core packages
         run: |
           go test -race ./internal/collector ./internal/config ./internal/format \
-            ./internal/model ./internal/report ./internal/service ./internal/store
+            ./internal/model ./internal/report ./internal/service ./internal/store \
+            ./internal/desktop
 
       - name: Vet
         run: go vet ./...
 
       - name: Build Linux binary
-        run: CGO_ENABLED=1 go build -trimpath -o /tmp/netpulse ./cmd/netpulse
-
-      - name: Cross-compile platform packages
         run: |
+          CGO_ENABLED=1 go build -trimpath -tags "desktop,production,webkit2_41" \
+            -o /tmp/netpulse .
+
+      - name: Cross-compile Windows binary and core platform packages
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
+            -tags "desktop,production" \
+            -ldflags "-H=windowsgui -s -w" \
+            -o /tmp/netpulse.exe .
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
           GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./internal/collector ./internal/autostart ./internal/config ./internal/model ./internal/report ./internal/service ./internal/store

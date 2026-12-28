@@ -1,6 +1,6 @@
 // Package store persists per-day, per-application and per-remote-endpoint
-// counters in a local SQLite database. It is deliberately independent of Fyne
-// and of platform collectors so it can be unit tested everywhere.
+// counters in a local SQLite database. It is deliberately independent of the
+// UI and of platform collectors so it can be unit tested everywhere.
 package store
 
 import (

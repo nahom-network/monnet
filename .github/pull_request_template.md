@@ -19,6 +19,7 @@
 - [ ] `go test ./...`
 - [ ] `go vet ./...`
 - [ ] `make race`
+- [ ] `pnpm --dir frontend build` (and committed `frontend/dist` is updated)
 - [ ] Platform package cross-compile checks (see CONTRIBUTING.md)
 - [ ] Manual GUI smoke test with a throwaway `--data-dir`
 
@@ -34,7 +35,8 @@ Platforms tested:
 
 ## Checklist
 
-- [ ] Code follows the project's architecture and Fyne thread-safety rules.
+- [ ] Code follows the project's architecture and layering rules (core packages stay UI-independent; RPC goes through `src/lib/api.ts`; bindings/dist regenerated if needed).
+- [ ] UI changes follow the monochrome design system in `docs/DESIGN.md`.
 - [ ] Core packages remain UI-independent (`collector`, `service`, `store`, `report`, `config`).
 - [ ] Tests were added or updated for logic changes.
 - [ ] eBPF generated files were regenerated and committed if `traffic.bpf.c` changed.

@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.1.x   | Yes       |
-| < 0.1   | No        |
+| 0.2.x   | Yes       |
+| < 0.2   | No        |
 
 ## Reporting a vulnerability
 
@@ -30,6 +30,8 @@ you prefer otherwise.
 monnet is a local desktop app. Areas of particular interest:
 
 - Local privilege/permission mistakes in platform collectors
+- Wails binding/IPC exposure, unexpected webview navigation, or unsafe handling of RPC inputs
+- Frontend dependency or embedded-asset supply-chain issues
 - SQLite injection, path traversal, or unsafe file handling in exports/imports
 - Accidental collection or exfiltration of packet payloads, URLs, DNS history,
   credentials, or telemetry
@@ -40,7 +42,7 @@ monnet is a local desktop app. Areas of particular interest:
 The following are generally out of scope:
 
 - Missing code signing / notarization on release binaries (known limitation in
-  v0.1.0; verify downloads using `SHA256SUMS`)
+  v0.2.0; verify downloads using `SHA256SUMS`)
 - The need for Administrator/root/CAP_BPF to obtain full per-app attribution
 - Attack scenarios that already require local code execution as the same user
   or administrator

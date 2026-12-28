@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "monnet",
+  "outputfilename": "netpulse",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "frontend:dir": "frontend",
+  "wailsjsdir": "frontend",
+  "build:dir": "build",
+  "version": "2",
+  "author": {
+    "name": "monnet contributors"
+  },
+  "info": {
+    "productName": "monnet",
+    "productVersion": "0.2.0",
+    "copyright": "MIT License"
+  }
+}

@@ -1,6 +1,10 @@
 # Build outputs
 /dist/
 /bin/
+/build/bin/
+/frontend/dist/.vite/
+/frontend/node_modules/
+*.tsbuildinfo
 /netpulse
 /netpulse.exe
 *.test
@@ -24,3 +28,6 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# pnpm metadata
+/frontend/package.json.md5

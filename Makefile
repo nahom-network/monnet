@@ -1,29 +1,51 @@
-.PHONY: build run test race vet fmt eBPF clean
-
+SHELL := /bin/bash
 BINARY ?= netpulse
-VERSION ?= 0.1.0
+VERSION ?= 0.2.0
+WAILS_TAGS ?= webkit2_41
+LDFLAGS := -s -w \
+	-X github.com/nahom-network/netpulse/internal/version.Version=$(VERSION) \
+	-X github.com/nahom-network/netpulse/internal/version.Commit=local \
+	-X github.com/nahom-network/netpulse/internal/version.Date=$(shell date -u +%Y-%m-%d)
 
-build:
-	CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/nahom-network/netpulse/internal/version.Version=$(VERSION)" -o bin/$(BINARY) ./cmd/netpulse
+.PHONY: frontend build wails-build run dev bindings test race vet fmt eBPF clean
 
-run:
-	CGO_ENABLED=1 go run ./cmd/netpulse
+frontend:
+	pnpm --dir frontend install --frozen-lockfile
+	pnpm --dir frontend build
+
+build: frontend
+	CGO_ENABLED=1 go build -tags "desktop,production,$(WAILS_TAGS)" -trimpath \
+		-ldflags "$(LDFLAGS)" -o bin/$(BINARY) .
+
+wails-build: frontend
+	wails build -s -skipbindings -tags "$(WAILS_TAGS)" -ldflags "$(LDFLAGS)"
+
+run: frontend
+	CGO_ENABLED=1 go run -tags "desktop,production,$(WAILS_TAGS)" . --data-dir /tmp/netpulse-dev
+
+dev:
+	wails dev -tags "$(WAILS_TAGS)"
+
+bindings: frontend
+	wails generate module
 
 test:
 	go test ./...
 
 race:
-	go test -race ./internal/collector ./internal/config ./internal/format ./internal/model ./internal/report ./internal/service ./internal/store
+	go test -race ./internal/collector ./internal/config ./internal/format \
+		./internal/model ./internal/report ./internal/service ./internal/store \
+		./internal/desktop
 
 vet:
 	go vet ./...
 
 fmt:
-	gofmt -w cmd internal
+	gofmt -w main.go already_*.go internal
 
 # Regenerate checked-in eBPF bindings. Needs clang, bpftool and libbpf headers.
 eBPF:
 	./scripts/gen-ebpf.sh
 
 clean:
-	rm -rf bin dist
+	rm -rf bin build/bin

@@ -1,6 +1,6 @@
 // Package config loads and persists user preferences as JSON in the data
-// directory. It intentionally does not depend on Fyne so it can be tested and
-// used from headless contexts.
+// directory. It intentionally does not depend on the desktop toolkit so it can
+// be tested and used from headless contexts.
 package config
 
 import (

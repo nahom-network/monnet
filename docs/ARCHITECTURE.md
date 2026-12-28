@@ -2,37 +2,196 @@
 
 ## Overview
 
-monnet is a single Go binary with an embedded Fyne desktop UI and a local
-SQLite database. It is split into four layers:
+monnet is a single Go binary with an embedded **Wails v2** desktop shell and a
+**React + Vite** frontend compiled into static assets. A local SQLite database
+stores history. It is split into four layers:
 
 ```
-platform collector  ──►  service  ──►  store (SQLite)  ──►  Fyne UI
-(ETW / eBPF / nettop)    resolve,      daily app +          dashboard, reports,
-                         aggregate,    daily remote-IP      charts, tray
-                         live rates,   counters
-                         alerts
+platform collector  ──►  service  ──►  store (SQLite)  ──►  internal/desktop
+(ETW / eBPF / nettop)    resolve,      daily app +          Wails bindings, tray,
+                         aggregate,    daily remote-IP      notifications, files
+                         live rates,   counters                    │
+                         alerts                                    ▼ JSON RPC + events
+                                                           frontend (React 19, Vite,
+                                                           Tailwind v4, shadcn/ui)
 ```
 
-The UI never talks to an OS collector directly. This keeps platform code small
-and lets the aggregation, rate, alert and report logic be tested on any OS.
+The UI never talks to an OS collector directly. Core packages (`collector`,
+`service`, `store`, `report`, `config`, `format`, `model`) know nothing about
+Wails, React or any desktop toolkit, so they stay headless and testable on any
+OS. Only `internal/desktop` and the root `main.go` import Wails.
 
 ## Package layout
 
 | Path | Responsibility |
 |------|----------------|
-| `cmd/netpulse` | CLI flags, data directory, single-instance lock, error dialog, process lifecycle. |
+| `main.go` (repo root) | CLI flags (`--version`, `--minimized`, `--data-dir`), data directory resolution, single-instance lock, corrupt-config recovery, SQLite/service bootstrap, Wails entry point and `//go:embed all:frontend/dist`. |
+| `already_{windows,darwin,other}.go` | Native "monnet is already running" message box/dialog per OS (Win32 `MessageBoxW`, `osascript`, `zenity`/`kdialog`/`xmessage`). |
+| `internal/desktop/app.go` | Wails lifecycle hooks (`OnStartup`, `OnDomReady`, `OnBeforeClose`, `OnShutdown`), one-second UI ticker, alert wiring, energye/systray tray, desktop notifications, native theme. |
+| `internal/desktop/bindings.go` | Exported Wails RPC methods (`Get*`, `Set*`, `Apply*`, `Export*CSV`), native save dialog integration, config mutation validation. |
+| `internal/desktop/view.go` | JSON DTOs (camelCase tags) and pure view-model builders (`capView`, `appRowViews`, `remoteRowViews`, status mapping). |
+| `internal/desktop/view_test.go` | Unit tests for cap state, order clamping, mode labels, row views and RPC query behavior against a temporary SQLite store. |
+| `internal/desktop/tray_start_*.go` | Platform dispatch for tray setup: Cocoa main-queue scheduling on macOS (`dispatch_async_f`), goroutine startup on Linux/Windows. |
+| `frontend/` | React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + shadcn/ui (Radix primitives, CVA) app managed with pnpm. |
+| `frontend/src/App.tsx` | Bootstrap loading, `Workspace` state (page, config, tick, per-page filters), theme application, event listeners, layout. |
+| `frontend/src/pages/` | Overview, Daily, Monthly, Remotes and Settings pages. |
+| `frontend/src/components/` | Sidebar, PageHeader, StatCard, CapCard, charts, row renderers, Segmented, EmptyState, Skeleton, `ui/` primitives. |
+| `frontend/src/lib/` | `api.ts` typed wrapper over generated bindings, formatters, status helpers, navigation metadata. |
+| `frontend/wailsjs/` | Generated JS/TS bindings and Wails browser runtime (committed). |
+| `frontend/dist/` | Vite production build embedded into the Go binary (committed; CI checks it is in sync). |
 | `internal/collector` | `Collector` interface, platform selection, fallback collector, Windows ETW, Linux eBPF, macOS nettop parser, embedded eBPF bindings. |
 | `internal/collector/bpf` | C source and minimal fallback vmlinux header for the Linux eBPF program. |
 | `internal/model` | `Delta` (collector output) and app-name helpers. |
 | `internal/service` | PID→application resolution, daily/endpoint aggregation, live 90-second rates, batched SQLite flush, monthly cap alerts, pruning. |
 | `internal/store` | Pure-Go SQLite (`modernc.org/sqlite`) schema and queries. |
 | `internal/report` | Pure functions for sorting/filtering apps, aggregating endpoint rows by remote IP, top IP per app, and CSV export. |
-| `internal/config` | Versioned JSON preferences. |
+| `internal/config` | JSON preferences with normalization and atomic writes. |
 | `internal/format` | Human-readable decimal bytes, rates, day/month labels. |
 | `internal/autostart` | Per-user launch-at-login implementations for Windows, Linux/BSD and macOS. |
-| `internal/ui` | Fyne app: custom theme, sidebar, pages, charts, tray, dialogs, notification wiring. |
 | `internal/assets` | Embedded PNG app/tray icon (SVG source also kept). |
 | `internal/version` | Build version metadata injected by ldflags. |
+
+## Wails shell
+
+`main.go` embeds `frontend/dist` with `//go:embed all:frontend/dist` and calls
+`desktop.Run(opts, webAssets)`, which invokes `wails.Run` with:
+
+- Title `monnet`, 1280×860 default, 1040×700 minimum, `StartHidden` when
+  `--minimized` or `start_minimized` is set, background `#fafafa`.
+- `AssetServer` serving the embedded Vite build.
+- `Bind: []interface{}{app}` exposing `internal/desktop.App` methods under
+  `window.go.desktop.App.*`.
+- Lifecycle hooks `OnStartup`, `OnDomReady`, `OnBeforeClose`, `OnShutdown`.
+- Linux options with `ProgramName: "monnet"`, `WebviewGpuPolicyNever`, and the
+  PNG icon; the Linux build uses the `webkit2_41` tag (WebKit2GTK 4.1).
+
+`wails.json` defines the pnpm-based frontend commands and Wails project metadata
+(`name: monnet`, `outputfilename: netpulse`, `build:dir: build`). `build/`
+contains the square app icon and Windows resource templates generated by
+`wails build`.
+
+### Lifecycle
+
+- **Startup:** store Wails context; initialize desktop notifications; apply the
+  native window theme; start the tray (`RunWithExternalLoop`); configure the
+  service cap/alert handler; start the service goroutine and the one-second
+  ticker.
+- **Close request:** `OnBeforeClose` returns `true` and hides the window when
+  `close_to_tray` is enabled and the app is not quitting; the first hide sends a
+  one-time "monnet is still running" notification. When close-to-tray is off (or
+  quit was requested) it returns `false`.
+- **Shutdown:** mark quitting, cancel the run context, wait up to 8 seconds for
+  the service to flush, stop the tray, and clean up notification resources
+  before the main package closes SQLite.
+- **Tray:** energye/systray runs with an external loop. Menu items: Open monnet;
+  disabled quick-stat lines for today's combined usage and top remote IP;
+  Pause/Resume monitoring; Quit monnet. Left click restores the window on
+  Windows/Linux (menu stays on right click); on macOS left click opens the menu.
+  Labels refresh on startup and every five ticks. On macOS tray setup is
+  dispatched to the Cocoa main queue because AppKit status items must be created
+  on the main thread. On Linux the tray uses the StatusNotifier/DBus spec and
+  logs a warning if no watcher is running.
+
+### Ticker and events
+
+Every second the ticker emits the Wails event `monnet:tick` with a `TickView`:
+
+```json
+{
+  "live": { "rxPerSec": 0, "txPerSec": 0, "paused": false, "history": [{"rx":0,"tx":0}], "peak": 0 },
+  "status": { "mode": "...", "detail": "...", "limited": false, "error": "", "state": "live", "stateLabel": "Live", "sidebarText": "Live", "shortMode": "Windows ETW", "note": "..." },
+  "paused": false
+}
+```
+
+The frontend updates the header, sidebar collector card and live chart from the
+tick, and the active page refetches its RPC data on each tick while visible. A
+`document.visibilityState === "hidden"` guard in `App.tsx` stops applying ticks
+when the window is hidden to the tray, avoiding needless webview work and IPC
+while the Go collector continues recording; the next tick after reopening
+refreshes everything.
+
+Cap alerts are produced by `service.checkAlerts` and delivered to
+`App.handleAlert`, which sends a native desktop notification through Wails
+runtime notifications and emits `monnet:alert` with level, month, used/cap bytes
+and title/body. The frontend listens for the event and shows a Sonner toast.
+
+### Bound RPC methods
+
+All frontend data access goes through `frontend/src/lib/api.ts`, which imports
+the generated `frontend/wailsjs/go/desktop/App.js` functions. JSON field names
+are camelCase via struct tags in `view.go`.
+
+| Method | Purpose |
+|--------|---------|
+| `GetBootstrap()` | Version, config, collector status, live snapshot, paths, platform, today's day/month keys and sort-order labels. |
+| `GetOverview()` | Today's summary, top 5 apps, top 5 remote IPs, app/remote counts, current-month total and cap view. |
+| `GetDaily(day, query, order)` | Daily summary, top IP, filtered/sorted app rows, app counts, previous/next availability and label. |
+| `GetMonthly(month, query, order)` | Monthly summary, average, all daily points (one per calendar day), filtered/sorted app rows, top 5 remote IPs, cap view. |
+| `GetRemotes(period, query, mostFirst)` | `today`/`month` leaderboard with period totals, attributed share, unique IP count, top IP and filtered rows. |
+| `GetSettings()` | Config, status, paths, autostart path, platform, version. |
+| `SetPaused(paused)` | Pauses/resumes ingestion and returns a fresh `TickView`. |
+| `SetCloseToTray(enabled)`, `SetStartMinimized(enabled)`, `SetTheme(theme)`, `SetLaunchAtLogin(enabled)` | Validate/persist individual preferences and return the new `ConfigView`. `SetLaunchAtLogin` updates the OS autostart entry first. `SetTheme` also updates the native Wails window theme. |
+| `ApplyMonthlyCap(gb)`, `ApplyRetention(days)` | Validate input, persist config, update service cap or prune history, and return `ActionResult{ok, message, config}`. |
+| `ClearHistory()` | Destroys all usage rows and pending counters, returning `ActionResult`. |
+| `ExportDailyCSV(day, order)`, `ExportMonthlyCSV(month, order)`, `ExportRemotesCSV(period, mostFirst)` | Open a native Wails save dialog, write the CSV to the chosen path and return `ExportResult{ok, canceled, path, message}`. |
+
+Mutations are serialized with `App.mu` where they touch config; the service owns
+its own locks for traffic state. Query methods read directly from SQLite (one
+connection, WAL mode) and never mutate service state.
+
+### Desktop notifications and dialogs
+
+- Notifications use `wailsruntime.InitializeNotifications` at startup and
+  `SendNotification` for cap thresholds and the one-time close-to-tray hint. If
+  the OS notification service is unavailable, the first failure is logged and
+  the in-app alert toast/header state still communicates the event.
+- CSV export and the clear-history flow use a native save dialog plus the
+  AlertDialog component in React; errors are returned to the frontend and
+  surfaced as toasts or inline feedback.
+- The single-instance guard remains an OS file lock (`gofrs/flock`) in `main.go`
+  so it works even if the UI toolkit cannot initialize. A second instance shows a
+  native OS dialog rather than starting Wails.
+
+## Frontend architecture
+
+- **Stack:** React 19, TypeScript (strict), Vite 8, Tailwind CSS v4 (`@theme`
+  inline tokens and `@custom-variant dark`), shadcn/ui-style components built on
+  Radix primitives with CVA, lucide-react icons, and Sonner toasts. pnpm is the
+  only package manager (`packageManager` pinned in `frontend/package.json`).
+- **State:** `App.tsx` loads `GetBootstrap` once (showing a branded loading/error
+  screen), then mounts `Workspace`. Workspace owns the current page, config,
+  live tick, system-dark preference and per-page UI state (selected day/month,
+  search text, sort order, remote period/direction). This preserves filters when
+  navigating between pages for the life of the process.
+- **Data loading:** `hooks/useBackendData.ts` runs an RPC loader whenever its
+  dependency array changes (each tick or filter change), ignores stale responses
+  via a sequence counter, keeps previous data while refreshing, and exposes
+  `reload()` for error retry. Failed initial loads render a retry card; errors
+  after data exists do not blank the page.
+- **Theme:** stored in config as `light`, `dark` or `system`. `Workspace` toggles
+  the `dark` class on `<html>` based on config plus `prefers-color-scheme` (with
+  a live media-query listener); Go also calls `WindowSetLightTheme` /
+  `WindowSetDarkTheme` / `WindowSetSystemDefaultTheme` so native chrome follows.
+  All colors are CSS custom properties, so charts and tables update without
+  remounting.
+- **Charts:** hand-built SVG components in `components/charts.tsx`. `LiveChart`
+  lays samples on a fixed 90-slot timeline, draws download/upload polylines plus
+  a faint download area, and renders hover crosshair/dots/tooltip with HTML
+  overlays positioned by percentage. `MonthChart` draws stacked top-rounded
+  paths for every day of the month, highlights the hovered day column and shows
+  a tooltip with date and directional totals. Both use `vector-effect:
+  non-scaling-stroke` so strokes remain crisp when the window resizes.
+- **Icons/branding:** the brand mark is an inline SVG component using
+  `currentColor`-equivalent CSS variables (obsidian square in light, paper
+  square in dark, terminal-green endpoint dot) so it inverts automatically. It is
+  also the source for `internal/assets/icon.png` and `build/appicon.png`.
+- **Formatting:** `lib/format.ts` mirrors the Go decimal byte/rate formatting and
+  adds local calendar helpers, percentage formatting, labels and monograms so the
+  UI and exports agree.
+- **Accessibility:** Radix primitives provide focus management for menus and
+  dialogs; search fields, selects, switches and inputs have labels/aria
+  attributes; status and cap states are always written as text as well as color.
 
 ## Collector contract
 
@@ -129,8 +288,8 @@ Linux non-amd64 currently uses the fallback collector.
 `parseNettopCSV` handles the CSV stream, skips the noisy first delta block and
 emits one delta per `process.pid` row. The service resolves PIDs to executable
 names with gopsutil. nettop's per-process summary does not expose stable remote
-peers, so remote-IP attribution is unavailable on macOS in v0.1.0 and the UI
-says so explicitly. If nettop cannot start, interface counters are used.
+peers, so remote-IP attribution is unavailable on macOS and the UI says so
+explicitly. If nettop cannot start, interface counters are used.
 
 ### Fallback: interface counters
 
@@ -160,8 +319,8 @@ date is evaluated per sample, so traffic around midnight is split across days
 without double counting.
 
 Cap alerts fire at 80% and 100% of the configured monthly cap, once per
-threshold per month per cap value. The callback sends a Fyne desktop
-notification from the UI layer.
+threshold per month per cap value. The callback is owned by `internal/desktop`,
+which sends the desktop notification and frontend event described above.
 
 ## SQLite schema
 
@@ -192,46 +351,15 @@ CREATE TABLE usage_endpoint_daily (
 ```
 
 Writes use upserts inside one transaction with WAL mode, `synchronous=NORMAL`
-and a five-second busy timeout. A single connection is used; the service and UI
-share the same `*store.Store` and SQLite allows reads while no write
-transaction is active.
+and a five-second busy timeout. A single connection is used; the service and
+desktop RPC layer share the same `*store.Store`. Readers run between flush
+transactions, so queries never see a half-written batch.
 
 Daily reports query the first table; monthly reports aggregate a date range
 (`day >= first AND day < next-month-first`) so the primary-key index is used.
 Remote-IP ranking rows come only from the endpoint table; traffic without a
 known endpoint still contributes to app totals. Per-IP UI rows are aggregated
 across apps, ports and protocols by `internal/report`.
-
-## UI architecture
-
-- **Threading:** Fyne objects are touched only on the Fyne main thread. A
-  background ticker calls `fyne.Do` once per second; alert callbacks also hop
-  via `fyne.Do`.
-- **Rebuild on theme change:** pages are cheap to construct, so switching theme
-  updates the Fyne theme and reconstructs pages and palette-dependent canvas
-  colours. Service state and the current page are preserved; page-local filters
-  reset.
-- **Tray:** the desktop app extension gets a PNG tray icon and a menu with Open,
-  Today's total, Top IP, Pause/Resume and Quit. `SetSystemTrayWindow` lets a
-  left click restore the window where supported. Closing hides the window when
-  "Close window to the system tray" is enabled; otherwise it quits.
-- **Theme:** the default Light theme uses the paper/obsidian design system:
-  `#fafafa` canvas, `#ffffff` cards, `#ebebeb` hairlines, `#171717` type and
-  primary actions, terminal green `#297a3a` for live/upload accents, 6px card
-  and button radii, full-radius pills, a five-stop spectrum gradient strip at
-  the top of the main area, and bundled Geist Sans/Mono typography. Dark mode
-  is the obsidian inversion of the same tokens; System follows the desktop.
-- **Charts:** custom Fyne widgets (`rateChart` with canvas.Line, `monthChart`
-  with canvas.Rectangles, `thinBar`, and `spectrumStrip` with LinearGradient
-  segments). No charting dependency is required.
-- **Radius vocabulary:** cards, row cards, inputs, buttons and chart panels use
-  6px; bars use 2px; status pills use full radius. Keep new surfaces consistent
-  with these tokens rather than reintroducing the earlier large-radius dark
-  dashboard look.
-- **Capacity:** lists are built as vertical boxes inside a scroll container and
-  refreshed with the page. Search/sort controls are not recreated during refresh,
-  so typing and scroll state remain stable. The data model stores compact
-  aggregates, not per-packet history.
 
 ## Data locations
 
@@ -242,16 +370,39 @@ The data directory is the user config directory joined with `netpulse`:
 - Linux/BSD: `${XDG_CONFIG_HOME:-~/.config}/netpulse`
 
 Override with `--data-dir PATH` or `NETPULSE_DATA_DIR`. It contains
-`netpulse.db`, `config.json` and `netpulse.lock`.
+`netpulse.db`, `config.json` and `netpulse.lock`. Wails' WebView2 user data lives
+in the toolkit's own per-user location; monnet stores no usage data there.
+
+## Build, packaging and generated files
+
+- **Linux:** cgo required; build tag `webkit2_41` selects WebKit2GTK 4.1 +
+  libsoup 3.0 (`gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+  libsoup-3.0-dev`).
+- **Windows:** Wails' Windows frontend and the tray library are pure Go; the exe
+  builds with `CGO_ENABLED=0 -tags "desktop,production" -ldflags "-H=windowsgui"`.
+  `wails build` additionally embeds the icon, manifest and version resource from
+  `build/` and `wails.json`.
+- **macOS:** cgo required (Cocoa/WebKit); Wails CLI sets the deployment target
+  and UniformTypeIdentifiers framework. The release workflow builds a raw
+  arm64 binary with `-nopackage` to match the existing asset layout.
+- **Embedded assets:** `frontend/dist` is built by Vite and committed so plain Go
+  builds work without Node. CI rebuilds it and fails if the committed output is
+  stale.
+- **Bindings:** `frontend/wailsjs` is generated by `wails generate module` (or
+  `wails build`) and committed. Mock-free builds do not need the Wails CLI.
 
 ## Failure handling
 
 - **Corrupt config:** backed up as `config.json.corrupt-<timestamp>` and defaults
   are used.
 - **Second instance:** a cross-process file lock (`gofrs/flock`) prevents double
-  counting; a small Fyne dialog tells the user to use the existing tray icon.
+  counting; a native OS dialog tells the user to use the existing tray icon.
 - **Collector permissions:** fallback with explicit limited-mode UI and details.
 - **SQLite flush failure:** pending counters stay in memory and retry; errors
   are logged.
 - **Pruning:** runs on startup and when retention changes, deleting days strictly
   older than the cutoff; today and the preceding `retentionDays-1` days remain.
+- **Notification service unavailable:** logged once; in-app alert toast and
+  status still work.
+- **Frontend RPC failure:** page-level retry card on initial load; existing data
+  is kept during transient refresh errors so the UI does not flash empty.
